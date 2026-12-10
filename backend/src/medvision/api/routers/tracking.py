@@ -97,10 +97,7 @@ def list_tracking_runs(
     session_id: UUID,
     service: Annotated[TrackingCatalogService, Depends(get_tracking_catalog_service)],
 ) -> list[TrackingRunResponse]:
-    return [
-        TrackingRunResponse.model_validate(run)
-        for run in service.list_runs(session_id)
-    ]
+    return [TrackingRunResponse.model_validate(run) for run in service.list_runs(session_id)]
 
 
 @router.get(

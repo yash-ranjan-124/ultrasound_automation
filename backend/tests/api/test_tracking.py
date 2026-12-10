@@ -16,7 +16,6 @@ from medvision.infrastructure.persistence import (
 )
 from medvision.main import create_app
 
-
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -126,9 +125,7 @@ def test_tracking_session_and_run_api_flow(tmp_path) -> None:
     assert run["status"] == "COMPLETED"
     assert [item["frame_number"] for item in run["observations"]] == [0, 1, 2]
 
-    assert client.get(
-        f"/api/v1/tracking-sessions/{session['id']}/runs"
-    ).json() == [run]
+    assert client.get(f"/api/v1/tracking-sessions/{session['id']}/runs").json() == [run]
     assert client.get(f"/api/v1/tracking-runs/{run['id']}").json() == run
 
 
@@ -166,9 +163,7 @@ def test_tracking_api_returns_stable_not_found_errors(tmp_path) -> None:
 def test_tracking_api_rejects_unsupported_tracker(tmp_path) -> None:
     client, studies = make_client(tmp_path)
     study = add_video(studies)
-    session = client.post(
-        f"/api/v1/studies/{study.id}/tracking-sessions"
-    ).json()
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
 
     response = client.post(
         f"/api/v1/tracking-sessions/{session['id']}/runs",
@@ -191,9 +186,7 @@ def test_tracking_api_rejects_unsupported_tracker(tmp_path) -> None:
 def test_tracking_api_validates_bounding_box_shape(tmp_path) -> None:
     client, studies = make_client(tmp_path)
     study = add_video(studies)
-    session = client.post(
-        f"/api/v1/studies/{study.id}/tracking-sessions"
-    ).json()
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
 
     response = client.post(
         f"/api/v1/tracking-sessions/{session['id']}/runs",
@@ -216,9 +209,7 @@ def test_tracking_api_validates_bounding_box_shape(tmp_path) -> None:
 def test_tracking_api_rejects_forged_auto_observation_source(tmp_path) -> None:
     client, studies = make_client(tmp_path)
     study = add_video(studies)
-    session = client.post(
-        f"/api/v1/studies/{study.id}/tracking-sessions"
-    ).json()
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
 
     response = client.post(
         f"/api/v1/tracking-sessions/{session['id']}/runs",

@@ -50,9 +50,7 @@ class _OpenCVTracker:
         try:
             result = tracker.init(frame.pixels, pixel_box)
         except Exception as exc:
-            raise TrackerInitializationError(
-                f"{self.name} tracker failed to initialize"
-            ) from exc
+            raise TrackerInitializationError(f"{self.name} tracker failed to initialize") from exc
 
         if result is False:
             raise TrackerInitializationError(
@@ -95,9 +93,7 @@ class _OpenCVTracker:
         except TrackerUnavailableError:
             raise
         except Exception as exc:
-            raise TrackerInitializationError(
-                f"Unable to create {self.name} tracker"
-            ) from exc
+            raise TrackerInitializationError(f"Unable to create {self.name} tracker") from exc
 
     @staticmethod
     def _normalize_box(

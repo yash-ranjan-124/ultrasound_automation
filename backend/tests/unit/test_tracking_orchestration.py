@@ -36,7 +36,6 @@ from medvision.infrastructure.persistence import (
     InMemoryTrackingSessionRepository,
 )
 
-
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -86,7 +85,9 @@ class FakeReaderFactory:
 
 
 class FakeTracker:
-    def __init__(self, fail_on_frame: int | None = None, init_error: Exception | None = None) -> None:
+    def __init__(
+        self, fail_on_frame: int | None = None, init_error: Exception | None = None
+    ) -> None:
         self.fail_on_frame = fail_on_frame
         self.init_error = init_error
         self.initialized = False
@@ -184,10 +185,7 @@ def test_tracking_completes_and_preserves_immutable_observations() -> None:
     assert result.status is JobStatus.COMPLETED
     assert [item.frame_number for item in result.observations] == [0, 1, 2, 3]
     assert result.observations[0].source is ObservationSource.MANUAL_INITIALIZATION
-    assert all(
-        item.source is ObservationSource.AUTO_TRACKED
-        for item in result.observations[1:]
-    )
+    assert all(item.source is ObservationSource.AUTO_TRACKED for item in result.observations[1:])
     assert runs.get_by_id(result.id) is not None
     assert reader.closed is True
     assert tracker.reset_called is True

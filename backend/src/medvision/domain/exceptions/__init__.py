@@ -30,6 +30,10 @@ class InvalidTrackingStudyError(MedVisionDomainError):
     """Raised when tracking is requested for a non-video study."""
 
 
+class VideoPlaybackNotSupportedError(MedVisionDomainError):
+    """Raised when video playback is requested for a non-video study."""
+
+
 class InvalidTrackingStartError(MedVisionDomainError):
     """Raised when the requested start frame is invalid for the video."""
 

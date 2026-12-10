@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from typing import Annotated, cast
+from typing import Annotated, BinaryIO, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
@@ -7,7 +7,6 @@ from fastapi.responses import StreamingResponse
 
 from medvision.api.dependencies import get_study_catalog_service
 from medvision.application.services import StudyCatalogService
-from medvision.domain.enums import StudyType
 from medvision.domain.exceptions import StorageError
 from medvision.domain.ports import StoragePort
 
@@ -21,12 +20,15 @@ def video_response(
     range_header: str | None,
 ) -> Response:
     content_type = "video/mp4" if filename.lower().endswith(".mp4") else "video/x-msvideo"
+    source: BinaryIO | None = None
     try:
         source = storage.open(storage_key)
         source.seek(0, 2)
         total = source.tell()
         source.seek(0)
     except (OSError, StorageError):
+        if source is not None:
+            source.close()
         raise HTTPException(404, "Stored video is unavailable") from None
 
     start, end = 0, total - 1
@@ -57,8 +59,20 @@ def video_response(
                 headers={"Content-Range": f"bytes */{total}", "Accept-Ranges": "bytes"},
             )
     if total == 0:
+        # An empty stored file is still a valid entity body: browsers expect a
+        # 200 with an explicit zero length rather than 204, which players
+        # surface as a decoding error.
         source.close()
-        return Response(status_code=204)
+        return Response(
+            status_code=200,
+            media_type=content_type,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Length": "0",
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     length = end - start + 1
     source.seek(start)
@@ -97,10 +111,8 @@ def get_video(
     storage: StoragePort,
     range_header: str | None,
 ) -> Response:
-    study = catalog.get(study_id)
-    if study.study_type is not StudyType.VIDEO:
-        raise HTTPException(400, "Only video studies support playback")
-    return video_response(storage, study.storage_key, study.filename, range_header)
+    playback = catalog.get_video_playback(study_id)
+    return video_response(storage, playback.storage_key, playback.filename, range_header)
 
 
 router = APIRouter(prefix="/api/v1/studies", tags=["studies"])

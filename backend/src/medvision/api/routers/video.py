@@ -1,8 +1,8 @@
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
 from medvision.api.dependencies import get_study_catalog_service
@@ -110,11 +110,8 @@ router = APIRouter(prefix="/api/v1/studies", tags=["studies"])
 def stream_study_video(
     study_id: UUID,
     catalog: Annotated[StudyCatalogService, Depends(get_study_catalog_service)],
+    request: Request,
     range_header: Annotated[str | None, Header(alias="Range")] = None,
 ) -> Response:
-    # Storage adapter is injected by app wiring, not constructed from user input.
-    return get_video(study_id, catalog, router_storage(), range_header)
-
-
-def router_storage() -> StoragePort:
-    raise RuntimeError("Video storage dependency was not configured")
+    storage = cast(StoragePort, request.app.state.storage)
+    return get_video(study_id, catalog, storage, range_header)

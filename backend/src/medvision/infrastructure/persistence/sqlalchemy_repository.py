@@ -20,10 +20,14 @@ from medvision.infrastructure.persistence.models import (
 )
 
 
-def _aware(value):
+def _aware_required(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _aware_optional(value: datetime | None) -> datetime | None:
     if value is None:
         return None
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    return _aware_required(value)
 
 
 class SqlAlchemyStudyRepository:
@@ -69,7 +73,7 @@ class SqlAlchemyStudyRepository:
             study_type=StudyType(record.study_type),
             modality=StudyModality(record.modality),
             storage_key=record.storage_key,
-            created_at=_aware(record.created_at),
+            created_at=_aware_required(record.created_at),
             metadata=record.study_metadata,
         )
 
@@ -106,7 +110,7 @@ class SqlAlchemyTrackingSessionRepository:
         return TrackingSession(
             id=record.id,
             study_id=record.study_id,
-            created_at=_aware(record.created_at),
+            created_at=_aware_required(record.created_at),
         )
 
 
@@ -193,7 +197,7 @@ class SqlAlchemyTrackingRunRepository:
             start_frame=record.start_frame,
             status=JobStatus(record.status),
             observations=observations,
-            created_at=_aware(record.created_at),
-            completed_at=_aware(record.completed_at),
+            created_at=_aware_required(record.created_at),
+            completed_at=_aware_optional(record.completed_at),
             error_message=record.error_message,
         )

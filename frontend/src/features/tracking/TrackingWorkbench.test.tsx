@@ -130,7 +130,7 @@ describe('tracking workbench', () => {
     drawRoi(160, 120, 480, 360);
     fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
 
-    await screen.findByText('COMPLETED');
+    (await screen.findAllByText('COMPLETED'))[0];
     expect(screen.getByText(/2 observations/)).toBeInTheDocument();
 
     const calls = fetchMock.mock.calls.map(([url, init]) => ({ url, init }));
@@ -165,7 +165,7 @@ describe('tracking workbench', () => {
     drawRoi(160, 120, 480, 360);
     fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
 
-    await screen.findByText('COMPLETED');
+    (await screen.findAllByText('COMPLETED'))[0];
     const runCall = fetchMock.mock.calls[2];
     expect(JSON.parse(String(runCall[1].body)).tracker_name).toBe('KCF');
   });
@@ -189,7 +189,7 @@ describe('tracking workbench', () => {
     expect(screen.getByRole('radio', { name: /CSRT/ })).toBeDisabled();
 
     resolveRun?.({ ok: true, json: async () => completedRun });
-    await screen.findByText('COMPLETED');
+    (await screen.findAllByText('COMPLETED'))[0];
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -210,7 +210,7 @@ describe('tracking workbench', () => {
     drawRoi(160, 120, 480, 360);
     fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
 
-    expect(await screen.findByText('FAILED')).toBeInTheDocument();
+    expect((await screen.findAllByText('FAILED'))[0]).toBeInTheDocument();
     expect(screen.getByText(/Tracker lost the target after frame 1/)).toBeInTheDocument();
     expect(screen.getByText(/Partial history up to the failure point is preserved/)).toBeInTheDocument();
     expect(screen.getByText(/1 observation/)).toBeInTheDocument();
@@ -246,6 +246,45 @@ describe('tracking workbench', () => {
 
     drawRoi(160, 120, 480, 360);
     await waitFor(() => expect(startButton).toBeEnabled());
+  });
+
+  it('starts an immutable correction run from the current frame', async () => {
+    const correctedRun = {
+      ...completedRun,
+      id: 'aaaa1111-2222-4333-8444-555566667777',
+      start_frame: 1,
+      observations: [
+        { frame_number: 1, bounding_box: { x: 0.3, y: 0.3, width: 0.3, height: 0.3 }, source: 'MANUAL_CORRECTION', confidence: null },
+        { frame_number: 2, bounding_box: { x: 0.31, y: 0.31, width: 0.3, height: 0.3 }, source: 'RETRACKED', confidence: null },
+      ],
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
+      .mockResolvedValueOnce({ ok: true, json: async () => session })
+      .mockResolvedValueOnce({ ok: true, json: async () => completedRun })
+      .mockResolvedValueOnce({ ok: true, json: async () => correctedRun });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWorkbench();
+    await screen.findByText('synthetic-ultrasound.mp4');
+
+    drawRoi(160, 120, 480, 360);
+    fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
+    await screen.findByText(/Runs in this session \(1\)/);
+
+    fireEvent.click(screen.getByRole('button', { name: /Correct from current frame/ }));
+    expect(screen.getByRole('button', { name: /Drawing correction ROI/ })).toHaveAttribute('aria-pressed', 'true');
+    drawRoi(200, 140, 400, 340);
+
+    expect(await screen.findByText(/Runs in this session \(2\)/)).toBeInTheDocument();
+    const runCall = fetchMock.mock.calls[3];
+    expect(runCall[0]).toBe('/api/v1/tracking-sessions/session-1/runs');
+    expect(JSON.parse(String(runCall[1].body))).toMatchObject({
+      tracker_name: 'CSRT',
+      start_frame: 0,
+      initial_source: 'MANUAL_CORRECTION',
+    });
+    expect(screen.getAllByText(/correction/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/· initial/).length).toBeGreaterThan(0);
   });
 
   it('blocks the workbench for non-video studies', async () => {

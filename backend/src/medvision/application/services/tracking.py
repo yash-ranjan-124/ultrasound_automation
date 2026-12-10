@@ -115,6 +115,14 @@ class StartTrackingService:
             )
 
             next_frame = command.start_frame + 1
+            # A run that starts from a manual correction is a retrack:
+            # its automatic observations are provenance-distinct from the
+            # original run's AUTO_TRACKED observations.
+            auto_source = (
+                ObservationSource.RETRACKED
+                if command.initial_source is ObservationSource.MANUAL_CORRECTION
+                else ObservationSource.AUTO_TRACKED
+            )
             if next_frame < metadata.frame_count:
                 for frame in reader.iter_frames(next_frame):
                     result = tracker.track(frame)
@@ -133,7 +141,7 @@ class StartTrackingService:
                         FrameObservation(
                             frame_number=frame.frame_number,
                             bounding_box=result.bounding_box,
-                            source=ObservationSource.AUTO_TRACKED,
+                            source=auto_source,
                             confidence=result.confidence,
                         )
                     )

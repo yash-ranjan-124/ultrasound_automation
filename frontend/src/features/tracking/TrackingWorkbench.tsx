@@ -1,12 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Crosshair, RotateCw, ScanEye } from 'lucide-react';
+import { Crosshair, GitBranch, RotateCw, ScanEye } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import {
   createTrackingSession,
   startTrackingRun,
   videoUrl,
 } from '../../api/tracking';
+import type { TrackingRun } from '../../api/tracking';
 import type { NormalizedRect } from '../../lib/roi';
 import { readVideoMetadata } from '../../lib/video-metadata';
 import { useStudy } from '../../hooks/use-studies';
@@ -70,32 +71,44 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
   const [roi, setRoi] = useState<SelectedRoi | null>(null);
   const [roiNotice, setRoiNotice] = useState<string | null>(null);
   const [trackerName, setTrackerName] = useState<string>('CSRT');
+  const [runs, setRuns] = useState<TrackingRun[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [correctionArmed, setCorrectionArmed] = useState(false);
+  const sessionIdRef = useRef<string | null>(null);
 
   const getTime = useCallback(() => player.videoRef.current?.currentTime ?? 0, [player.videoRef]);
-  const handleActiveObservation = useCallback(() => undefined, []);
 
   const videoSize = metadata.width && metadata.height
     ? { width: metadata.width, height: metadata.height }
     : null;
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ correction }: { correction: boolean }) => {
       if (!roi) {
         throw new Error('Select a region of interest before starting a tracking run.');
       }
-      const session = await createTrackingSession(studyId);
-      return startTrackingRun(session.id, {
+      if (!sessionIdRef.current) {
+        const session = await createTrackingSession(studyId);
+        sessionIdRef.current = session.id;
+      }
+      return startTrackingRun(sessionIdRef.current, {
         tracker_name: trackerName,
         start_frame: roi.frame,
         initial_bounding_box: roi.rect,
+        ...(correction ? { initial_source: 'MANUAL_CORRECTION' as const } : {}),
       });
     },
   });
 
   const handleRoiSelected = useCallback((rect: NormalizedRect) => {
-    setRoi({ rect, frame: player.frame });
+    const selected = { rect, frame: player.frame };
+    setRoi(selected);
     setRoiNotice(null);
-  }, [player.frame]);
+    if (correctionArmed && runs.length > 0) {
+      setCorrectionArmed(false);
+      mutation.mutate({ correction: true });
+    }
+  }, [correctionArmed, player.frame, runs.length, mutation]);
 
   const handleInvalidRoi = useCallback(() => {
     setRoiNotice('The selected region is too small. Draw a larger rectangle over the target.');
@@ -105,15 +118,25 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
     player.pause();
   }, [player]);
 
+  useEffect(() => {
+    if (mutation.data) {
+      setRuns((previous) => [
+        ...previous.filter((item) => item.id !== mutation.data!.id),
+        mutation.data!,
+      ]);
+      setActiveRunId(mutation.data.id);
+    }
+  }, [mutation.data]);
+
   const handleStartRun = () => {
     if (roi) {
-      mutation.mutate();
+      mutation.mutate({ correction: false });
     }
   };
 
-  const run = mutation.data ?? null;
+  const activeRun = runs.find((item) => item.id === activeRunId) ?? runs[runs.length - 1] ?? null;
   const runPending = mutation.isPending;
-  const runObservations = run?.observations ?? [];
+  const runObservations = activeRun?.observations ?? [];
   const startDisabled = !roi || runPending;
 
   if (study.study_type !== 'VIDEO') {
@@ -157,7 +180,6 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
             fps={metadata.fps}
             frameCount={metadata.frameCount}
             getTime={getTime}
-            onActiveObservationChange={handleActiveObservation}
           />
           <RoiCanvas
             videoSize={videoSize}
@@ -168,6 +190,55 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
             onInvalidRoi={handleInvalidRoi}
           />
         </VideoViewer>
+
+        {runs.length > 0 && (
+          <section className="tracking-panel" aria-label="Run history and correction">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="tracking-panel-heading">Runs in this session ({runs.length})</h2>
+              <button
+                type="button"
+                className={`study-button ${correctionArmed ? '' : 'secondary'}`}
+                onClick={() => setCorrectionArmed((armed) => !armed)}
+                disabled={runPending}
+                aria-pressed={correctionArmed}
+              >
+                <GitBranch size={14} aria-hidden="true" />
+                {correctionArmed ? 'Drawing correction ROI…' : 'Correct from current frame'}
+              </button>
+            </div>
+            {correctionArmed && (
+              <p className="tracking-hint">
+                Pause on the frame to fix, then draw the corrected box. A new run starts from that
+                frame with manual-correction provenance; the original run is preserved unchanged.
+              </p>
+            )}
+            <ul className="tracking-run-list">
+              {runs.map((item, index) => (
+                <li key={item.id} className="tracking-run-item">
+                  <label className="tracking-run-select">
+                    <input
+                      type="radio"
+                      name="active-run"
+                      checked={activeRun?.id === item.id}
+                      onChange={() => setActiveRunId(item.id)}
+                    />
+                    <span className="mono text-[11px]">
+                      Run {item.id.slice(0, 8)} · {item.tracker_name} · frame {item.start_frame} ·{' '}
+                      {item.observations.length} obs · {item.start_frame > 0 && item.observations[0]?.source === 'MANUAL_CORRECTION' ? 'correction' : 'initial'}
+                    </span>
+                  </label>
+                  <span className={`tracking-status tracking-status-${item.status.toLowerCase()}`}>
+                    {item.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="tracking-hint">
+              Original and corrected trajectories stay in the same session for comparison.
+              Select a run to overlay its trajectory during playback.
+            </p>
+          </section>
+        )}
 
         <section className="tracking-panel" aria-label="Region of interest">
           <h2 className="tracking-panel-heading">Region of interest</h2>
@@ -238,24 +309,24 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
           </section>
         )}
 
-        {run && (
+        {activeRun && (
           <section className="tracking-panel" aria-label="Tracking run result">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="tracking-panel-heading">Run {run.id.slice(0, 8)}</h2>
-              <span className={`tracking-status tracking-status-${run.status.toLowerCase()}`}>
-                {run.status}
+              <h2 className="tracking-panel-heading">Run {activeRun.id.slice(0, 8)}</h2>
+              <span className={`tracking-status tracking-status-${activeRun.status.toLowerCase()}`}>
+                {activeRun.status}
               </span>
             </div>
             <p className="mono text-[11px] text-[#5f756b]">
-              {run.tracker_name} from frame {run.start_frame} · {run.observations.length} observation{run.observations.length === 1 ? '' : 's'}
+              {activeRun.tracker_name} from frame {activeRun.start_frame} · {activeRun.observations.length} observation{activeRun.observations.length === 1 ? '' : 's'}
             </p>
-            {run.status === 'FAILED' && (
+            {activeRun.status === 'FAILED' && (
               <p className="tracking-warning" role="alert">
-                {run.error_message ?? 'The tracker stopped before completing the video.'}
-                {run.observations.length > 0 && ' Partial history up to the failure point is preserved and shown.'}
+                {activeRun.error_message ?? 'The tracker stopped before completing the video.'}
+                {activeRun.observations.length > 0 && ' Partial history up to the failure point is preserved and shown.'}
               </p>
             )}
-            {run.status === 'COMPLETED' && (
+            {activeRun.status === 'COMPLETED' && (
               <p className="tracking-hint">
                 Green rectangle follows the tracked observation for each frame during playback.
               </p>

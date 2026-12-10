@@ -5,10 +5,16 @@ export interface NormalizedBox {
   height: number;
 }
 
+export type ObservationSourceName =
+  | 'MANUAL_INITIALIZATION'
+  | 'AUTO_TRACKED'
+  | 'MANUAL_CORRECTION'
+  | 'RETRACKED';
+
 export interface FrameObservation {
   frame_number: number;
   bounding_box: NormalizedBox;
-  source: string;
+  source: ObservationSourceName;
   confidence: number | null;
 }
 
@@ -41,6 +47,7 @@ export interface StartTrackingRunBody {
   tracker_name: string;
   start_frame: number;
   initial_bounding_box: NormalizedBox;
+  initial_source?: 'MANUAL_INITIALIZATION' | 'MANUAL_CORRECTION';
 }
 
 interface ApiErrorEnvelope {

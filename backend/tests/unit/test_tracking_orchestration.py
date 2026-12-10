@@ -307,3 +307,38 @@ def test_manual_correction_source_is_preserved_for_new_run_segment() -> None:
     )
 
     assert result.observations[0].source is ObservationSource.MANUAL_CORRECTION
+
+
+def test_correction_runs_mark_subsequent_observations_as_retracked() -> None:
+    _, session, _, _, _, service = build_services(frame_count=3)
+
+    original = service.execute(
+        StartTrackingCommand(session.id, "fake", 0, BoundingBox(0.2, 0.2, 0.2, 0.2))
+    )
+    assert [item.source for item in original.observations] == [
+        ObservationSource.MANUAL_INITIALIZATION,
+        ObservationSource.AUTO_TRACKED,
+        ObservationSource.AUTO_TRACKED,
+    ]
+
+    corrected = service.execute(
+        StartTrackingCommand(
+            session.id,
+            "fake",
+            1,
+            BoundingBox(0.25, 0.25, 0.2, 0.2),
+            initial_source=ObservationSource.MANUAL_CORRECTION,
+        )
+    )
+    assert [item.source for item in corrected.observations] == [
+        ObservationSource.MANUAL_CORRECTION,
+        ObservationSource.RETRACKED,
+    ]
+    # The original run keeps its immutable history after the correction.
+    stored_original = service.runs.get_by_id(original.id)
+    assert stored_original is not None
+    assert [item.source for item in stored_original.observations] == [
+        ObservationSource.MANUAL_INITIALIZATION,
+        ObservationSource.AUTO_TRACKED,
+        ObservationSource.AUTO_TRACKED,
+    ]

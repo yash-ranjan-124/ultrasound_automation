@@ -1,13 +1,29 @@
-import { ArrowLeft, Crosshair, FileText, RotateCw } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
-import { StudyApiError } from '../../api/studies';
-import { useStudy } from '../../hooks/use-studies';
+import { ArrowLeft, Crosshair, FileText, RotateCw, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { deleteStudy, StudyApiError } from '../../api/studies';
+import { useStudy, studyQueryKeys } from '../../hooks/use-studies';
 import { StudyLayout } from './StudyLayout';
 import { formatStudyDate, metadataRows, modalityLabel, studyTypeLabel } from './study-format';
 
 export function StudyDetailPage() {
   const { studyId } = useParams<{ studyId: string }>();
   const studyQuery = useStudy(studyId);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: () => {
+      if (!studyId) {
+        throw new Error('A study ID is required.');
+      }
+      return deleteStudy(studyId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: studyQueryKeys.all });
+      navigate('/studies');
+    },
+  });
 
   if (studyQuery.isLoading) {
     return (
@@ -74,6 +90,26 @@ export function StudyDetailPage() {
             </Link>
           ) : (
             <span className="study-chip">Metadata only</span>
+          )}
+          <button
+            type="button"
+            className="study-button study-delete"
+            onClick={() => {
+              if (window.confirm('Delete this study and its stored file? Tracking history for this study will also be removed.')) {
+                deleteMutation.mutate();
+              }
+            }}
+            disabled={deleteMutation.isPending}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            {deleteMutation.isPending ? 'Deleting…' : 'Delete study'}
+          </button>
+          {deleteMutation.isError && (
+            <p className="tracking-warning" role="alert">
+              {deleteMutation.error instanceof Error
+                ? deleteMutation.error.message
+                : 'The study could not be deleted.'}
+            </p>
           )}
         </header>
 

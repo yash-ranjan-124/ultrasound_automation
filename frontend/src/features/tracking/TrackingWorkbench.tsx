@@ -213,7 +213,7 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
               </p>
             )}
             <ul className="tracking-run-list">
-              {runs.map((item, index) => (
+              {runs.map((item) => (
                 <li key={item.id} className="tracking-run-item">
                   <label className="tracking-run-select">
                     <input

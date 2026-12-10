@@ -735,3 +735,52 @@
 }
 
 .tracking-run-select input { accent-color: #168b7a; }
+
+.study-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.study-upload-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #cbd9ce;
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #315e53;
+}
+
+.study-upload-modality select {
+  margin-left: 6px;
+  border: 1px solid #cbd9ce;
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: #fff;
+  font-size: 12px;
+}
+
+.study-upload-progress {
+  margin-top: 10px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e4ece5;
+  overflow: hidden;
+}
+
+.study-upload-progress-bar {
+  height: 100%;
+  background: #168b7a;
+  transition: width 120ms ease;
+}
+
+.study-delete {
+  color: #b3472e;
+  border-color: #dcbcb1;
+}
+
+.study-delete:hover:not(:disabled) { background: #fbf3f0; }

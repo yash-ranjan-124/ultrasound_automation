@@ -3,11 +3,20 @@ from typing import Annotated, BinaryIO, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
+from fastapi.responses import Response
 
-from medvision.api.dependencies import get_create_study_service, get_study_catalog_service
+from medvision.api.dependencies import (
+    get_create_study_service,
+    get_delete_study_service,
+    get_study_catalog_service,
+)
 from medvision.api.schemas import StudyResponse
 from medvision.application.commands import CreateStudyCommand
-from medvision.application.services import CreateStudyService, StudyCatalogService
+from medvision.application.services import (
+    CreateStudyService,
+    DeleteStudyService,
+    StudyCatalogService,
+)
 from medvision.domain.enums import StudyModality
 
 router = APIRouter(prefix="/api/v1/studies", tags=["studies"])
@@ -51,3 +60,12 @@ def get_study(
     service: Annotated[StudyCatalogService, Depends(get_study_catalog_service)],
 ) -> StudyResponse:
     return StudyResponse.model_validate(service.get(study_id))
+
+
+@router.delete("/{study_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+def delete_study(
+    study_id: UUID,
+    service: Annotated[DeleteStudyService, Depends(get_delete_study_service)],
+) -> Response:
+    service.execute(study_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

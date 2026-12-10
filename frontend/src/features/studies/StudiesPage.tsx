@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useStudies } from '../../hooks/use-studies';
 import type { StudyModality, StudyType } from '../../types/study';
 import { StudyLayout } from './StudyLayout';
+import { StudyUploadPanel } from './StudyUploadPanel';
 import { formatStudyDate, modalityLabel, studyTypeLabel } from './study-format';
 
 type ModalityFilter = 'ALL' | StudyModality;
@@ -37,6 +38,8 @@ export function StudiesPage() {
         <p className="study-intro">
           Browse the imaging studies available to this research workspace. Open a record to review its technical metadata.
         </p>
+
+        <StudyUploadPanel />
 
         <div className="study-toolbar">
           <p className="study-count" aria-live="polite">

@@ -92,3 +92,23 @@ def test_unknown_study_has_standard_404_error(tmp_path) -> None:
     response = client_for(tmp_path).get(f"/api/v1/studies/{uuid4()}")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "STUDY_NOT_FOUND"
+
+
+def test_delete_study_removes_record_and_stored_file(tmp_path) -> None:
+    client = client_for(tmp_path)
+    response = client.post(
+        "/api/v1/studies",
+        files={"file": ("scan.png", BytesIO(png_bytes()), "image/png")},
+        data={"modality": "ULTRASOUND"},
+    )
+    study_id = response.json()["id"]
+    stored = next((tmp_path / "storage").rglob("*"))
+    assert stored.exists()
+
+    deleted = client.delete(f"/api/v1/studies/{study_id}")
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/studies/{study_id}").status_code == 404
+    assert not stored.exists()
+
+    again = client.delete(f"/api/v1/studies/{study_id}")
+    assert again.status_code == 404

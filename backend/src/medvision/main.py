@@ -15,6 +15,7 @@ from medvision.api.routers.video import router as video_router
 from medvision.application.services import (
     CreateStudyService,
     CreateTrackingSessionService,
+    DeleteStudyService,
     StartTrackingService,
     StudyCatalogService,
     StudyTypeResolver,
@@ -120,6 +121,10 @@ def create_app(
         resolver=StudyTypeResolver(),
     )
     application.state.study_catalog_service = StudyCatalogService(active_repository)
+    application.state.delete_study_service = DeleteStudyService(
+        repository=active_repository,
+        storage=storage,
+    )
     application.state.create_tracking_session_service = CreateTrackingSessionService(
         studies=active_repository,
         sessions=session_repository,

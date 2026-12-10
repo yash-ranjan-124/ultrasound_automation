@@ -130,7 +130,7 @@ describe('tracking workbench', () => {
     drawRoi(160, 120, 480, 360);
     fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
 
-    (await screen.findAllByText('COMPLETED'))[0];
+    expect((await screen.findAllByText('COMPLETED')).length).toBeGreaterThan(0);
     expect(screen.getByText(/2 observations/)).toBeInTheDocument();
 
     const calls = fetchMock.mock.calls.map(([url, init]) => ({ url, init }));
@@ -165,7 +165,7 @@ describe('tracking workbench', () => {
     drawRoi(160, 120, 480, 360);
     fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
 
-    (await screen.findAllByText('COMPLETED'))[0];
+    expect((await screen.findAllByText('COMPLETED')).length).toBeGreaterThan(0);
     const runCall = fetchMock.mock.calls[2];
     expect(JSON.parse(String(runCall[1].body)).tracker_name).toBe('KCF');
   });
@@ -189,7 +189,7 @@ describe('tracking workbench', () => {
     expect(screen.getByRole('radio', { name: /CSRT/ })).toBeDisabled();
 
     resolveRun?.({ ok: true, json: async () => completedRun });
-    (await screen.findAllByText('COMPLETED'))[0];
+    expect((await screen.findAllByText('COMPLETED')).length).toBeGreaterThan(0);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 

@@ -4,6 +4,7 @@ from .ai_registry import (
     ModelCompatibilityValidator,
     ModelRegistry,
 )
+from .annotations import AnnotationService, CreateAnnotationCommand
 from .create_study import CreateStudyService, StudyTypeResolver
 from .delete_study import DeleteStudyService
 from .inference import InferenceService
@@ -15,6 +16,8 @@ from .tracking_jobs import TrackingJobService
 
 __all__ = [
     "AIUseCaseCatalog",
+    "AnnotationService",
+    "CreateAnnotationCommand",
     "CompatibilityFinding",
     "CreateStudyService",
     "DeleteStudyService",

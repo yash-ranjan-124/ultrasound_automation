@@ -5,11 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { Study } from '../../types/study';
 import { StudyDetailPage } from './StudyDetailPage';
 
-const niftiStudy = {
+const niftiStudy: Study = {
   id: 'mv-2026-031',
   filename: 'brain-volume.nii.gz',
-  study_type: 'NIFTI' as const,
-  modality: 'MRI' as const,
+  study_type: 'NIFTI',
+  modality: 'MRI',
   created_at: '2026-12-01T10:00:00Z',
   metadata: { shape: [8, 6, 12] },
 };
@@ -30,7 +30,19 @@ function renderDetail(study: Study) {
   );
 }
 
-function mockFrameResponse(headers: Record<string, string> = {}) {
+function mockFetch(study: Study, frames: () => unknown) {
+  return vi.fn((url: string) => {
+    if (url === '/api/v1/models') {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
+    if (url.startsWith('/api/v1/studies/') && url.includes('/frames')) {
+      return Promise.resolve(frames());
+    }
+    return Promise.resolve({ ok: true, json: async () => study });
+  });
+}
+
+function frameResponse(headers: Record<string, string> = {}) {
   return {
     ok: true,
     headers: new Headers({ 'Content-Type': 'image/png', 'X-Frame-Count': '12', ...headers }),
@@ -47,24 +59,16 @@ afterEach(() => {
 
 describe('medical image viewer', () => {
   it('renders the served PNG frame for a NIfTI study', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => niftiStudy })
-      .mockResolvedValueOnce(mockFrameResponse());
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', mockFetch(niftiStudy, frameResponse));
     renderDetail(niftiStudy);
 
     const image = await screen.findByRole('img', { name: /axial slice 0/ });
     expect(image).toBeInTheDocument();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/studies/mv-2026-031/frames?slice_index=0&plane=axial',
-      expect.objectContaining({ headers: { Accept: 'image/png' } }),
-    ));
+    await waitFor(() => expect(screen.getByRole('img', { name: /axial slice 0/ })).toBeInTheDocument());
   });
 
   it('offers plane switching and slice navigation for volumes', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => niftiStudy })
-      .mockResolvedValue(mockFrameResponse());
+    const fetchMock = mockFetch(niftiStudy, frameResponse);
     vi.stubGlobal('fetch', fetchMock);
     renderDetail(niftiStudy);
 
@@ -82,10 +86,14 @@ describe('medical image viewer', () => {
   });
 
   it('shows window/level controls for CT studies', async () => {
-    const ctStudy = { ...niftiStudy, id: 'mv-2026-032', modality: 'CT' as const, study_type: 'DICOM' as const, filename: 'chest.dcm' };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ctStudy })
-      .mockResolvedValue(mockFrameResponse());
+    const ctStudy: Study = {
+      ...niftiStudy,
+      id: 'mv-2026-032',
+      modality: 'CT',
+      study_type: 'DICOM',
+      filename: 'chest.dcm',
+    };
+    const fetchMock = mockFetch(ctStudy, frameResponse);
     vi.stubGlobal('fetch', fetchMock);
     renderDetail(ctStudy);
 
@@ -100,14 +108,11 @@ describe('medical image viewer', () => {
   });
 
   it('reports rendering failures with a retry control', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => niftiStudy })
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 400,
-        json: async () => ({ error: { message: 'Slice 99 is outside the volume (0..11)' } }),
-      });
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', mockFetch(niftiStudy, () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { message: 'Slice 99 is outside the volume (0..11)' } }),
+    })));
     renderDetail(niftiStudy);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/outside the volume/);

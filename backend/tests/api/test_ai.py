@@ -14,7 +14,6 @@ from medvision.domain.enums import StudyModality, StudyType
 from medvision.infrastructure.persistence import InMemoryStudyRepository
 from medvision.main import create_app
 
-
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -30,7 +29,15 @@ def make_client(tmp_path: Path) -> tuple[TestClient, InMemoryStudyRepository]:
     return TestClient(app), studies
 
 
-def register(studies, tmp_path: Path, *, study_type: StudyType, modality: StudyModality, filename: str, content: bytes) -> ImagingStudy:
+def register(
+    studies,
+    tmp_path: Path,
+    *,
+    study_type: StudyType,
+    modality: StudyModality,
+    filename: str,
+    content: bytes,
+) -> ImagingStudy:
     study = ImagingStudy(
         id=uuid4(),
         filename=filename,
@@ -114,9 +121,7 @@ def test_mock_inference_produces_deterministic_mask(tmp_path: Path) -> None:
         content=make_nifti_volume(),
     )
 
-    first = client.post(
-        "/api/v1/models/mock-mri-brain-seg/infer", json={"study_id": str(study.id)}
-    )
+    first = client.post("/api/v1/models/mock-mri-brain-seg/infer", json={"study_id": str(study.id)})
     assert first.status_code == 200
     run = first.json()
     assert run["status"] == "COMPLETED"

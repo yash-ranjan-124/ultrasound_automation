@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException
 
 from medvision.api.routers.ai import router as ai_router
+from medvision.api.routers.annotations import router as annotations_router
 from medvision.api.routers.frames import router as frames_router
 from medvision.api.routers.health import router as health_router
 from medvision.api.routers.studies import router as studies_router
 from medvision.api.routers.tracking import router as tracking_router
 from medvision.api.routers.video import router as video_router
 from medvision.application.services import (
+    AnnotationService,
     CreateStudyService,
     CreateTrackingSessionService,
     DeleteStudyService,
@@ -63,6 +65,7 @@ from medvision.infrastructure.persistence import (
     SqlAlchemyTrackingSessionRepository,
     create_database_engine,
 )
+from medvision.infrastructure.rate_limit import SlidingWindowRateLimiter
 from medvision.infrastructure.storage import LocalFileStorageAdapter
 from medvision.infrastructure.tracking import TrackerRegistry
 
@@ -103,6 +106,10 @@ def create_app(
         description="Research use only; not for clinical diagnosis.",
         lifespan=lifespan,
     )
+    application.state.settings = active_settings
+    application.state.upload_rate_limiter = SlidingWindowRateLimiter(
+        limit=active_settings.upload_rate_per_minute
+    )
     storage = LocalFileStorageAdapter(active_settings.storage_root)
     application.state.storage = storage
     if tracking_sessions is not None:
@@ -142,6 +149,10 @@ def create_app(
         ModelRegistry,
     )
 
+    application.state.annotation_service = AnnotationService(
+        repository=active_repository,
+    )
+
     application.state.inference_service = InferenceService(
         models=ModelRegistry(),
         validator=ModelCompatibilityValidator(models=ModelRegistry()),
@@ -174,6 +185,7 @@ def create_app(
     application.include_router(video_router)
     application.include_router(frames_router)
     application.include_router(ai_router)
+    application.include_router(annotations_router)
 
     def error_response(status_code: int, code: str, message: str) -> JSONResponse:
         return JSONResponse(

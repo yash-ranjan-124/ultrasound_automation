@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteStudy, StudyApiError } from '../../api/studies';
 import { useStudy, studyQueryKeys } from '../../hooks/use-studies';
+import { AIResearchPanel } from './AIResearchPanel';
 import { MedicalImageViewer } from './MedicalImageViewer';
 import { StudyLayout } from './StudyLayout';
 import { formatStudyDate, metadataRows, modalityLabel, studyTypeLabel } from './study-format';
@@ -113,6 +114,10 @@ export function StudyDetailPage() {
             </p>
           )}
         </header>
+
+        {study.study_type === 'NIFTI' && (
+          <AIResearchPanel studyId={study.id} modality={study.modality} />
+        )}
 
         {study.study_type !== 'VIDEO' && (
           <MedicalImageViewer

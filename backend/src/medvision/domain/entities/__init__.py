@@ -111,3 +111,17 @@ class InferenceRun:
     result: object | None
     error_details: str | None
     model_hash: str | None
+
+
+@dataclass(frozen=True)
+class StudyAnnotation:
+    """A human review annotation with immutable revision history."""
+
+    id: UUID
+    study_id: UUID
+    frame_number: int
+    bounding_box: BoundingBox
+    label: str
+    author: str
+    supersedes: UUID | None
+    created_at: datetime

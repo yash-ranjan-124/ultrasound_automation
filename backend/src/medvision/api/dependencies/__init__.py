@@ -3,6 +3,7 @@ from typing import cast
 from fastapi import Request
 
 from medvision.application.services import (
+    AnnotationService,
     CreateStudyService,
     CreateTrackingSessionService,
     DeleteStudyService,
@@ -12,6 +13,11 @@ from medvision.application.services import (
     TrackingCatalogService,
     TrackingJobService,
 )
+from medvision.config import Settings
+
+
+def get_settings(request: Request) -> Settings:
+    return cast(Settings, request.app.state.settings)
 
 
 def get_create_study_service(request: Request) -> CreateStudyService:
@@ -20,6 +26,10 @@ def get_create_study_service(request: Request) -> CreateStudyService:
 
 def get_study_catalog_service(request: Request) -> StudyCatalogService:
     return cast(StudyCatalogService, request.app.state.study_catalog_service)
+
+
+def get_annotation_service(request: Request) -> AnnotationService:
+    return cast(AnnotationService, request.app.state.annotation_service)
 
 
 def get_inference_service(request: Request) -> InferenceService:

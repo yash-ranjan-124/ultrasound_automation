@@ -112,3 +112,107 @@ def test_delete_study_removes_record_and_stored_file(tmp_path) -> None:
 
     again = client.delete(f"/api/v1/studies/{study_id}")
     assert again.status_code == 404
+
+
+def test_annotation_revision_history_is_auditable(tmp_path) -> None:
+    client = client_for(tmp_path)
+    study = client.post(
+        "/api/v1/studies",
+        files={"file": ("scan.png", BytesIO(png_bytes()), "image/png")},
+        data={"modality": "ULTRASOUND"},
+    ).json()
+
+    first = client.post(
+        f"/api/v1/studies/{study['id']}/annotations",
+        json={
+            "frame_number": 0,
+            "bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+            "label": "review",
+            "author": "researcher-1",
+        },
+    )
+    assert first.status_code == 201
+    original = first.json()
+
+    corrected = client.post(
+        f"/api/v1/studies/{study['id']}/annotations",
+        json={
+            "frame_number": 0,
+            "bounding_box": {"x": 0.12, "y": 0.12, "width": 0.2, "height": 0.2},
+            "label": "correction",
+            "author": "researcher-1",
+            "supersedes": original["id"],
+        },
+    )
+    assert corrected.status_code == 201
+    revision = corrected.json()
+    assert revision["supersedes"] == original["id"]
+
+    history = client.get(f"/api/v1/studies/{study['id']}/annotations").json()
+    assert [item["id"] for item in history] == [original["id"], revision["id"]]
+
+    bad = client.post(
+        f"/api/v1/studies/{study['id']}/annotations",
+        json={
+            "frame_number": 0,
+            "bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+            "supersedes": "00000000-0000-0000-0000-000000000000",
+        },
+    )
+    assert bad.status_code == 422
+
+    missing_study = client.post(
+        f"/api/v1/studies/{uuid4()}/annotations",
+        json={
+            "frame_number": 0,
+            "bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    assert missing_study.status_code == 404
+
+
+def test_upload_rejects_files_over_the_size_limit(tmp_path) -> None:
+    client = TestClient(
+        create_app(
+            Settings(storage_root=tmp_path / "storage", max_upload_bytes=1024),
+            repository=InMemoryStudyRepository(),
+        )
+    )
+
+    response = client.post(
+        "/api/v1/studies",
+        files={"file": ("big.png", BytesIO(b"\x89PNG" + b"0" * 4096), "image/png")},
+        data={"modality": "ULTRASOUND"},
+    )
+
+    assert response.status_code == 413
+    assert "size limit" in response.json()["error"]["message"]
+
+
+def test_uploads_are_rate_limited_per_client(tmp_path) -> None:
+    client = TestClient(
+        create_app(
+            Settings(storage_root=tmp_path / "storage", upload_rate_per_minute=2),
+            repository=InMemoryStudyRepository(),
+        )
+    )
+
+    first = client.post(
+        "/api/v1/studies",
+        files={"file": ("a.png", BytesIO(png_bytes()), "image/png")},
+        data={"modality": "ULTRASOUND"},
+    )
+    second = client.post(
+        "/api/v1/studies",
+        files={"file": ("b.png", BytesIO(png_bytes()), "image/png")},
+        data={"modality": "ULTRASOUND"},
+    )
+    third = client.post(
+        "/api/v1/studies",
+        files={"file": ("c.png", BytesIO(png_bytes()), "image/png")},
+        data={"modality": "ULTRASOUND"},
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert third.status_code == 429

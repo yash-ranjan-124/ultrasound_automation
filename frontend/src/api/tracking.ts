@@ -18,28 +18,66 @@ export interface TrackingSession {
   created_at: string;
 }
 
+export type TrackingRunStatus =
+  | 'PENDING'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+
 export interface TrackingRun {
   id: string;
   session_id: string;
   tracker_name: string;
   start_frame: number;
-  status: 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'PENDING';
+  status: TrackingRunStatus;
   observations: FrameObservation[];
   created_at: string;
   completed_at: string | null;
   error_message: string | null;
 }
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export interface StartTrackingRunBody {
+  tracker_name: string;
+  start_frame: number;
+  initial_bounding_box: NormalizedBox;
+}
+
+interface ApiErrorEnvelope {
+  error?: {
+    message?: unknown;
+  };
+}
+
+export class TrackingApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'TrackingApiError';
+  }
+}
+
+async function requestTrackingJson<T>(
+  path: string,
+  method: 'GET' | 'POST',
+  body?: unknown,
+): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-    throw new Error(payload?.error?.message ?? `Request failed (${response.status})`);
+    const payload = await response.json().catch(() => undefined) as ApiErrorEnvelope | undefined;
+    const message = typeof payload?.error?.message === 'string'
+      ? payload.error.message
+      : `Tracking request returned ${response.status}`;
+    throw new TrackingApiError(message, response.status);
   }
+
   return response.json() as Promise<T>;
 }
 
@@ -47,16 +85,26 @@ export const videoUrl = (studyId: string) =>
   `/api/v1/studies/${encodeURIComponent(studyId)}/video`;
 
 export const createTrackingSession = (studyId: string) =>
-  request<TrackingSession>(`/api/v1/studies/${encodeURIComponent(studyId)}/tracking-sessions`, 'POST');
+  requestTrackingJson<TrackingSession>(
+    `/api/v1/studies/${encodeURIComponent(studyId)}/tracking-sessions`,
+    'POST',
+  );
 
 export const listTrackingSessions = (studyId: string) =>
-  request<TrackingSession[]>(`/api/v1/studies/${encodeURIComponent(studyId)}/tracking-sessions`);
+  requestTrackingJson<TrackingSession[]>(
+    `/api/v1/studies/${encodeURIComponent(studyId)}/tracking-sessions`,
+    'GET',
+  );
 
 export const listTrackingRuns = (sessionId: string) =>
-  request<TrackingRun[]>(`/api/v1/tracking-sessions/${encodeURIComponent(sessionId)}/runs`);
+  requestTrackingJson<TrackingRun[]>(
+    `/api/v1/tracking-sessions/${encodeURIComponent(sessionId)}/runs`,
+    'GET',
+  );
 
-export const startTrackingRun = (sessionId: string, body: {
-  tracker_name: string;
-  start_frame: number;
-  initial_bounding_box: NormalizedBox;
-}) => request<TrackingRun>(`/api/v1/tracking-sessions/${encodeURIComponent(sessionId)}/runs`, 'POST', body);
+export const startTrackingRun = (sessionId: string, body: StartTrackingRunBody) =>
+  requestTrackingJson<TrackingRun>(
+    `/api/v1/tracking-sessions/${encodeURIComponent(sessionId)}/runs`,
+    'POST',
+    body,
+  );

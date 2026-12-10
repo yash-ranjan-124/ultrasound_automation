@@ -1,4 +1,4 @@
-import { ArrowLeft, FileText, RotateCw } from 'lucide-react';
+import { ArrowLeft, Crosshair, FileText, RotateCw } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { StudyApiError } from '../../api/studies';
 import { useStudy } from '../../hooks/use-studies';
@@ -68,7 +68,13 @@ export function StudyDetailPage() {
               <p className="study-detail-id">Study ID · {study.id}</p>
             </div>
           </div>
-          <span className="study-chip">Metadata only</span>
+          {study.study_type === 'VIDEO' ? (
+            <Link className="study-button" to={`/studies/${study.id}/track`}>
+              <Crosshair size={14} aria-hidden="true" /> Open tracking workbench
+            </Link>
+          ) : (
+            <span className="study-chip">Metadata only</span>
+          )}
         </header>
 
         <div className="study-metadata-layout">

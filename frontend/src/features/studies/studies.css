@@ -586,3 +586,124 @@
 @media (prefers-reduced-motion: reduce) {
   .study-skeleton { animation: none; }
 }
+/* Tracking workbench ------------------------------------------------------ */
+
+.tracking-stage {
+  margin-top: 24px;
+}
+
+.tracking-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  width: 34px;
+  border-radius: 4px;
+  border: 1px solid #cbd9ce;
+  color: #315e53;
+  background: #fff;
+  transition: background-color 120ms ease;
+}
+
+.tracking-icon-button:hover:not(:disabled) { background: #f4f8f2; }
+.tracking-icon-button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.tracking-seek {
+  flex: 1 1 180px;
+  accent-color: #168b7a;
+  min-width: 140px;
+}
+
+.tracking-panel {
+  margin-top: 20px;
+  border: 1px solid #d4dfd6;
+  border-radius: 4px;
+  background: #fff;
+  padding: 18px 20px;
+}
+
+.tracking-panel-heading {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #193a35;
+  margin: 0 0 10px;
+}
+
+.tracking-hint {
+  font-size: 12px;
+  line-height: 1.65;
+  color: #71837b;
+  margin: 8px 0 0;
+}
+
+.tracking-rois {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.tracking-warning {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  border: 1px solid #e5c9a4;
+  background: #fdf6e7;
+  color: #7a5b1e;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tracking-trackers {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: none;
+}
+
+.tracker-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #d4dfd6;
+  border-radius: 4px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.tracker-option-active {
+  border-color: #168b7a;
+  background: #f2faf6;
+}
+
+.tracker-option input { margin-top: 3px; accent-color: #168b7a; }
+
+.tracking-status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border: 1px solid currentColor;
+}
+
+.tracking-status-completed { color: #168b7a; }
+.tracking-status-failed { color: #b3472e; }
+.tracking-status-running { color: #7a5b1e; }
+.tracking-status-pending, .tracking-status-cancelled { color: #71837b; }
+
+.tracking-disclaimer {
+  margin-top: 26px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #74857c;
+  border-top: 1px solid #d4dfd6;
+  padding-top: 14px;
+}

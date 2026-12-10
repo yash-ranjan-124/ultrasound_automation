@@ -2,33 +2,26 @@
 
 A browser-based foundation for a medical-imaging **research and education** workstation. This project is **not intended for clinical diagnosis**. Model predictions, when implemented in later phases, must be treated as experimental outputs requiring expert review.
 
-## Current phase: browser video tracking workbench
+## Current phase: end-to-end research platform
 
-The app supports uploading and registering MP4/AVI videos, NIfTI `.nii`/`.nii.gz` volumes, DICOM `.dcm` files, and PNG/JPG/JPEG images. Uploads require an explicit modality (`ULTRASOUND`, `MRI`, `CT`, `XRAY`, or `UNKNOWN`) and are available through:
+MedVision AI Lab now covers the complete research workflow in the browser and API:
 
-- `POST /api/v1/studies` — multipart form fields `file` and `modality`
-- `GET /api/v1/studies` — list studies
-- `GET /api/v1/studies/{study_id}` — fetch one study
+- **Study management** — upload MP4/AVI video, NIfTI volumes, single-file DICOM, and PNG/JPEG images with a declared modality (`POST /api/v1/studies`, or the upload panel on the studies page). Uploaded files are size-limited (`MAX_UPLOAD_BYTES`, default 512 MiB) and uploads are rate-limited per client (`UPLOAD_RATE_PER_MINUTE`, default 20). Studies can be deleted with stored-media cleanup.
+- **Video tracking workbench** (`/studies/{id}/track`) — play/pause/seek with frame-accurate display, letterbox-aligned ROI drawing, CSRT/KCF runs on a bounded background worker pool, live progress, cooperative cancellation, and immutable correction runs that retrack from a corrected frame with `RETRACKED` provenance while preserving the original run's history.
+- **Medical imaging viewers** — NIfTI slice rendering in axial/coronal/sagittal planes, DICOM display with rescale + window/level, and still-image rendering, all served as PNG frames from `GET /api/v1/studies/{id}/frames`.
+- **AI research registry** — research use cases (`GET /api/v1/use-cases`) and model manifests (`GET /api/v1/models`) with a compatibility validator (`POST /api/v1/models/{id}/validate`) that returns actionable incompatibility reasons before any inference.
+- **Deterministic mock inference** — `POST /api/v1/models/{id}/infer` runs bundled, reproducible adapters (no external weights, no remote code execution) that produce segmentation masks stored outside the database and viewable via `GET /api/v1/inference-runs/{id}/mask`.
+- **Human-in-the-loop annotations** — append-only annotation records with supersession-based revision history (`/api/v1/studies/{id}/annotations`).
+- **Evaluation** — IoU, Dice, precision/recall/F1 against supplied ground truth (`POST /api/v1/tracking-runs/{id}/evaluate`).
+- **Exports** — tracking observations as CSV or JSON with a reproducibility manifest and research disclaimer (`GET /api/v1/tracking-runs/{id}/export`).
 
-Technical metadata is extracted for supported files. DICOM responses use an allowlist of technical fields and omit patient identity fields. Uploaded content is written to local storage under generated study IDs; user-provided filenames are metadata only.
+### Research-use disclaimers
 
-Study records and extracted metadata are stored in PostgreSQL; uploaded files remain in local storage. Configure `DATABASE_URL` and run `cd backend && uv run --locked --no-sync alembic upgrade head` against the development database before using the study endpoints. On Replit, Publish manages the production schema from the development schema. Set `STORAGE_ROOT` to change the local file-storage directory (default: `data/storage` relative to the backend working directory).
+All model outputs are experimental research predictions requiring expert review. Mock inference adapters are deterministic teaching tools, not clinical models. Single-file DICOM support is not full DICOM-series support. Nothing in this platform is a medical device or suitable for diagnosis.
 
-The backend contains storage-agnostic video access, typed CSRT/KCF tracker strategies, synchronous tracking orchestration, `/api/v1` tracking REST endpoints, and durable PostgreSQL tracking persistence. Video studies stream through `GET /api/v1/studies/{study_id}/video` with single-range HTTP `Range` support (`206`/`416`, suffix and open-ended ranges) so the browser can seek within MP4 playback.
+### Not implemented yet
 
-### Tracking workbench workflow
-
-Open a registered video study at `/studies/{study_id}` and choose **Open tracking workbench** (or navigate to `/studies/{study_id}/track`):
-
-1. Play, pause, and seek the video; the current frame number, dimensions, and FPS come from the study's extracted metadata.
-2. Drag a rectangle over the target on the canvas overlay. Drawing pauses playback; coordinates are normalized relative to the letterboxed video content, and regions that are too small are rejected with guidance.
-3. Pick the **CSRT** (more accurate) or **KCF** (faster) tracker and start the run. The workbench creates a tracking session and runs tracking synchronously from the selected frame.
-4. Completed runs show a green overlay that follows the tracked observation during playback. Failed runs show the backend error message and keep their partial observation history.
-5. Tracking output is an experimental research prediction, not a diagnosis.
-
-Browser codec support depends on the uploaded container/codec; MP4 (H.264) is the recommended playback format, and AVI files may fail to decode. The viewer shows an explanation when this happens.
-
-Background jobs/SSE, manual correction with retracking, inference, model registry, and exports are not implemented yet.
+Background tracking jobs die with the process: runs interrupted by a restart stay in their last persisted state and require re-submission (documented limitation of the in-process executor). Inference history is in-memory and resets on restart. CT inference currently validates and reports reasons but only executes on NIfTI inputs. There is no authentication/authorization yet — do not upload private health data to a shared deployment. DICOM PHI review happens at upload metadata extraction (allowlisted technical fields), not full pixel-data scrubbing.
 
 ## Run on Replit
 

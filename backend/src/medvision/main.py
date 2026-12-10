@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from medvision.api.routers.health import router as health_router
 from medvision.api.routers.studies import router as studies_router
 from medvision.api.routers.tracking import router as tracking_router
+from medvision.api.routers.video import router as video_router
 from medvision.application.services import (
     CreateStudyService,
     CreateTrackingSessionService,
@@ -88,6 +89,7 @@ def create_app(
         lifespan=lifespan,
     )
     storage = LocalFileStorageAdapter(active_settings.storage_root)
+    application.state.storage = storage
     if tracking_sessions is not None:
         session_repository = tracking_sessions
     elif session_factory is not None:
@@ -131,6 +133,7 @@ def create_app(
     application.include_router(health_router)
     application.include_router(studies_router)
     application.include_router(tracking_router)
+    application.include_router(video_router)
 
     def error_response(status_code: int, code: str, message: str) -> JSONResponse:
         return JSONResponse(

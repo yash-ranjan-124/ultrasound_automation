@@ -34,6 +34,7 @@ from medvision.domain.exceptions import (
     TrackingSessionNotFoundError,
     UnsupportedStudyTypeError,
     UnsupportedTrackerError,
+    VideoPlaybackNotSupportedError,
 )
 from medvision.domain.ports import (
     StudyRepository,
@@ -47,6 +48,7 @@ from medvision.infrastructure.imaging import (
     OpenCVVideoReaderFactory,
 )
 from medvision.infrastructure.persistence import (
+    InMemoryStudyRepository,
     InMemoryTrackingRunRepository,
     InMemoryTrackingSessionRepository,
     SqlAlchemyStudyRepository,
@@ -71,9 +73,14 @@ def create_app(
     active_repository = repository
     session_factory: sessionmaker[Session] | None = None
     if active_repository is None:
-        engine = create_database_engine(active_settings.database_url)
-        session_factory = sessionmaker(engine, class_=Session)
-        active_repository = SqlAlchemyStudyRepository(session_factory)
+        if active_settings.database_url:
+            engine = create_database_engine(active_settings.database_url)
+            session_factory = sessionmaker(engine, class_=Session)
+            active_repository = SqlAlchemyStudyRepository(session_factory)
+        else:
+            # No DATABASE_URL configured (local development / test runs):
+            # boot with in-memory repositories instead of failing at import.
+            active_repository = InMemoryStudyRepository()
 
     @asynccontextmanager
     async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
@@ -197,6 +204,16 @@ def create_app(
             400,
             "INVALID_TRACKING_STUDY",
             "Tracking is supported only for video studies.",
+        )
+
+    @application.exception_handler(VideoPlaybackNotSupportedError)
+    async def video_playback_not_supported_error(
+        _request: Request, _exc: VideoPlaybackNotSupportedError
+    ) -> JSONResponse:
+        return error_response(
+            400,
+            "VIDEO_PLAYBACK_NOT_SUPPORTED",
+            "Video playback is supported only for video studies.",
         )
 
     @application.exception_handler(InvalidTrackingStartError)

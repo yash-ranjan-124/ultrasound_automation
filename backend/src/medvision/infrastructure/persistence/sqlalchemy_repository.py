@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import delete, select
@@ -133,9 +133,7 @@ class SqlAlchemyTrackingRunRepository:
             record.error_message = run.error_message
 
             db.execute(
-                delete(FrameObservationRecord).where(
-                    FrameObservationRecord.run_id == run.id
-                )
+                delete(FrameObservationRecord).where(FrameObservationRecord.run_id == run.id)
             )
             db.add_all(
                 [

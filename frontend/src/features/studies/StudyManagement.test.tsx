@@ -123,12 +123,20 @@ describe('study deletion', () => {
 
   it('does not call delete when confirmation is dismissed', async () => {
     window.confirm = vi.fn(() => false);
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => study });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: new Headers({ 'Content-Type': 'image/png', 'X-Frame-Count': '1' }),
+      blob: async () => new Blob([new Uint8Array([137, 80])], { type: 'image/png' }),
+      json: async () => ({}),
+    });
     vi.stubGlobal('fetch', fetchMock);
     renderRoute('/studies/mv-2025-041');
 
     fireEvent.click(await screen.findByRole('button', { name: /Delete study/ }));
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const deleteCalls = fetchMock.mock.calls.filter(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+    );
+    expect(deleteCalls).toHaveLength(0);
   });
 });

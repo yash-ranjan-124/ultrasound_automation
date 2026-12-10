@@ -8,6 +8,8 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException
 
+from medvision.api.routers.ai import router as ai_router
+from medvision.api.routers.frames import router as frames_router
 from medvision.api.routers.health import router as health_router
 from medvision.api.routers.studies import router as studies_router
 from medvision.api.routers.tracking import router as tracking_router
@@ -16,6 +18,8 @@ from medvision.application.services import (
     CreateStudyService,
     CreateTrackingSessionService,
     DeleteStudyService,
+    InferenceService,
+    RenderStudyImageService,
     StartTrackingService,
     StudyCatalogService,
     StudyTypeResolver,
@@ -48,6 +52,7 @@ from medvision.domain.ports import (
 from medvision.infrastructure.imaging import (
     LocalStudyMetadataReader,
     OpenCVVideoReaderFactory,
+    PillowMedicalImageRenderer,
 )
 from medvision.infrastructure.persistence import (
     InMemoryStudyRepository,
@@ -127,6 +132,22 @@ def create_app(
         repository=active_repository,
         storage=storage,
     )
+    application.state.render_study_image_service = RenderStudyImageService(
+        repository=active_repository,
+        storage=storage,
+        renderer=PillowMedicalImageRenderer(),
+    )
+    from medvision.application.services.ai_registry import (
+        ModelCompatibilityValidator,
+        ModelRegistry,
+    )
+
+    application.state.inference_service = InferenceService(
+        models=ModelRegistry(),
+        validator=ModelCompatibilityValidator(models=ModelRegistry()),
+        repository=active_repository,
+        storage=storage,
+    )
     application.state.create_tracking_session_service = CreateTrackingSessionService(
         studies=active_repository,
         sessions=session_repository,
@@ -151,6 +172,8 @@ def create_app(
     application.include_router(studies_router)
     application.include_router(tracking_router)
     application.include_router(video_router)
+    application.include_router(frames_router)
+    application.include_router(ai_router)
 
     def error_response(status_code: int, code: str, message: str) -> JSONResponse:
         return JSONResponse(

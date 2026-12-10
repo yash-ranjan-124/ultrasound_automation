@@ -11,6 +11,7 @@ from medvision.domain.entities import (
 from medvision.domain.enums import StudyType
 from medvision.domain.value_objects import (
     BoundingBox,
+    RenderedFrame,
     TrackingResult,
     VideoFrame,
     VideoMetadata,
@@ -76,6 +77,21 @@ class VideoReaderPort(Protocol):
 
 class VideoReaderFactory(Protocol):
     def create(self) -> VideoReaderPort: ...
+
+
+class MedicalImageRenderer(Protocol):
+    """Renders a stored study as displayable PNG frames for research review."""
+
+    def render(
+        self,
+        study_type: StudyType,
+        content: BinaryIO,
+        filename: str,
+        slice_index: int,
+        plane: str,
+        window_center: float | None,
+        window_width: float | None,
+    ) -> RenderedFrame: ...
 
 
 class MedicalImagingModel(Protocol):

@@ -27,6 +27,12 @@ from medvision.application.services import (
 
 router = APIRouter(prefix="/api/v1", tags=["tracking"])
 
+from medvision.api.routers.tracking_evaluation import (  # noqa: E402
+    register_evaluation_and_export_routes,
+)
+
+register_evaluation_and_export_routes(router)
+
 
 @router.post(
     "/studies/{study_id}/tracking-sessions",

@@ -784,3 +784,59 @@
 }
 
 .study-delete:hover:not(:disabled) { background: #fbf3f0; }
+
+.viewer-frame {
+  position: relative;
+  margin-top: 12px;
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  border: 1px solid #cbd9ce;
+  border-radius: 4px;
+  background: #0d1512;
+  overflow: hidden;
+}
+
+.viewer-image {
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  display: block;
+}
+
+.viewer-state {
+  color: #cfe3d6;
+  font-size: 13px;
+  padding: 18px;
+  text-align: center;
+}
+
+.viewer-controls {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+}
+
+.viewer-plane, .viewer-slice, .viewer-window {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewer-slice input[type="range"] { accent-color: #168b7a; width: 180px; }
+
+.viewer-window-field input {
+  width: 90px;
+  border: 1px solid #cbd9ce;
+  border-radius: 4px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.study-button-active {
+  border-color: #168b7a !important;
+  background: #f2faf6 !important;
+  color: #168b7a !important;
+}

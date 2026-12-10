@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from medvision.config import Settings
@@ -306,3 +307,79 @@ def test_tracking_session_list_rejects_unknown_study(tmp_path) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "STUDY_NOT_FOUND"
+
+
+def test_evaluate_run_against_ground_truth(tmp_path) -> None:
+    client, studies = make_client(tmp_path)
+    study = add_video(studies)
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
+    started = client.post(
+        f"/api/v1/tracking-sessions/{session['id']}/runs",
+        json={
+            "tracker_name": "FAKE",
+            "start_frame": 0,
+            "initial_bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    run = wait_for_terminal_run(client, started.json()["id"])
+    assert run["status"] == "COMPLETED"
+
+    evaluation = client.post(
+        f"/api/v1/tracking-runs/{run['id']}/evaluate",
+        json={
+            "ground_truth": [
+                {
+                    "frame_number": 0,
+                    "bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+                },
+                {
+                    "frame_number": 1,
+                    "bounding_box": {"x": 0.9, "y": 0.9, "width": 0.05, "height": 0.05},
+                },
+            ],
+            "iou_threshold": 0.5,
+        },
+    )
+
+    assert evaluation.status_code == 200
+    body = evaluation.json()
+    assert body["matched_frames"] == 2
+    assert body["iou"] == pytest.approx(0.5)
+    assert body["precision"] == pytest.approx(1 / 3)
+    assert body["recall"] == pytest.approx(0.5)
+    assert body["ground_truth_frames"] == 2
+    assert body["predicted_frames"] == 3
+
+
+def test_export_run_as_csv_and_json(tmp_path) -> None:
+    client, studies = make_client(tmp_path)
+    study = add_video(studies)
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
+    started = client.post(
+        f"/api/v1/tracking-sessions/{session['id']}/runs",
+        json={
+            "tracker_name": "FAKE",
+            "start_frame": 0,
+            "initial_bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    run = wait_for_terminal_run(client, started.json()["id"])
+
+    csv_export = client.get(f"/api/v1/tracking-runs/{run['id']}/export")
+    assert csv_export.status_code == 200
+    assert csv_export.headers["content-type"].startswith("text/csv")
+    assert "attachment" in csv_export.headers["content-disposition"]
+    lines = csv_export.text.strip().splitlines()
+    assert lines[0] == "frame_number,x,y,width,height,source,confidence"
+    assert len(lines) == 4
+    assert "MANUAL_INITIALIZATION" in lines[1]
+    assert "AUTO_TRACKED" in lines[2]
+
+    json_export = client.get(f"/api/v1/tracking-runs/{run['id']}/export?export_format=json")
+    assert json_export.status_code == 200
+    payload = json_export.json()
+    assert payload["manifest"]["tracker_name"] == "FAKE"
+    assert payload["manifest"]["observation_count"] == 3
+    assert "not suitable for diagnosis" in payload["manifest"]["disclaimer"]
+    assert len(payload["observations"]) == 3
+    assert payload["observations"][0]["bounding_box"]["x"] == 0.1

@@ -102,3 +102,13 @@ class TrackingResult:
             raise ValueError("Failed tracking result must not include a bounding box")
         if self.confidence is not None and not 0 <= self.confidence <= 1:
             raise ValueError("Tracking confidence must be between zero and one")
+
+
+@dataclass(frozen=True)
+class RenderedFrame:
+    """A single displayable frame rendered from a stored study."""
+
+    png_bytes: bytes
+    slice_count: int
+    width: int
+    height: int

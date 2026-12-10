@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteStudy, StudyApiError } from '../../api/studies';
 import { useStudy, studyQueryKeys } from '../../hooks/use-studies';
+import { MedicalImageViewer } from './MedicalImageViewer';
 import { StudyLayout } from './StudyLayout';
 import { formatStudyDate, metadataRows, modalityLabel, studyTypeLabel } from './study-format';
 
@@ -89,7 +90,7 @@ export function StudyDetailPage() {
               <Crosshair size={14} aria-hidden="true" /> Open tracking workbench
             </Link>
           ) : (
-            <span className="study-chip">Metadata only</span>
+            <span className="study-chip">Research view</span>
           )}
           <button
             type="button"
@@ -112,6 +113,14 @@ export function StudyDetailPage() {
             </p>
           )}
         </header>
+
+        {study.study_type !== 'VIDEO' && (
+          <MedicalImageViewer
+            studyId={study.id}
+            studyType={study.study_type}
+            modality={study.modality}
+          />
+        )}
 
         <div className="study-metadata-layout">
           <dl className="study-facts" aria-label="Study properties">

@@ -2,7 +2,7 @@
 
 A browser-based foundation for a medical-imaging **research and education** workstation. This project is **not intended for clinical diagnosis**. Model predictions, when implemented in later phases, must be treated as experimental outputs requiring expert review.
 
-## Current phase: durable tracking persistence
+## Current phase: browser video tracking workbench
 
 The app supports uploading and registering MP4/AVI videos, NIfTI `.nii`/`.nii.gz` volumes, DICOM `.dcm` files, and PNG/JPG/JPEG images. Uploads require an explicit modality (`ULTRASOUND`, `MRI`, `CT`, `XRAY`, or `UNKNOWN`) and are available through:
 
@@ -14,7 +14,21 @@ Technical metadata is extracted for supported files. DICOM responses use an allo
 
 Study records and extracted metadata are stored in PostgreSQL; uploaded files remain in local storage. Configure `DATABASE_URL` and run `cd backend && uv run --locked --no-sync alembic upgrade head` against the development database before using the study endpoints. On Replit, Publish manages the production schema from the development schema. Set `STORAGE_ROOT` to change the local file-storage directory (default: `data/storage` relative to the backend working directory).
 
-The backend contains storage-agnostic video access, typed CSRT/KCF tracker strategies, synchronous tracking orchestration, and `/api/v1` tracking REST endpoints. Phase 8 persists tracking sessions, tracking runs, and per-frame observations in PostgreSQL through SQLAlchemy repositories and Alembic migrations. Tracking history now survives API restarts in the default database-backed application wiring. Browser playback/ROI selection, background jobs/SSE, inference, model registry, and exports are not implemented yet.
+The backend contains storage-agnostic video access, typed CSRT/KCF tracker strategies, synchronous tracking orchestration, `/api/v1` tracking REST endpoints, and durable PostgreSQL tracking persistence. Video studies stream through `GET /api/v1/studies/{study_id}/video` with single-range HTTP `Range` support (`206`/`416`, suffix and open-ended ranges) so the browser can seek within MP4 playback.
+
+### Tracking workbench workflow
+
+Open a registered video study at `/studies/{study_id}` and choose **Open tracking workbench** (or navigate to `/studies/{study_id}/track`):
+
+1. Play, pause, and seek the video; the current frame number, dimensions, and FPS come from the study's extracted metadata.
+2. Drag a rectangle over the target on the canvas overlay. Drawing pauses playback; coordinates are normalized relative to the letterboxed video content, and regions that are too small are rejected with guidance.
+3. Pick the **CSRT** (more accurate) or **KCF** (faster) tracker and start the run. The workbench creates a tracking session and runs tracking synchronously from the selected frame.
+4. Completed runs show a green overlay that follows the tracked observation during playback. Failed runs show the backend error message and keep their partial observation history.
+5. Tracking output is an experimental research prediction, not a diagnosis.
+
+Browser codec support depends on the uploaded container/codec; MP4 (H.264) is the recommended playback format, and AVI files may fail to decode. The viewer shows an explanation when this happens.
+
+Background jobs/SSE, manual correction with retracking, inference, model registry, and exports are not implemented yet.
 
 ## Run on Replit
 

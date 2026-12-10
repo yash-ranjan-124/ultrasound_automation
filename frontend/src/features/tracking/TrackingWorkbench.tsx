@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { Crosshair, GitBranch, RotateCw, ScanEye } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Crosshair, GitBranch, OctagonX, RotateCw, ScanEye } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  cancelTrackingRun,
   createTrackingSession,
+  getTrackingRun,
   startTrackingRun,
   videoUrl,
 } from '../../api/tracking';
@@ -65,6 +67,7 @@ interface WorkbenchReadyProps {
 }
 
 function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
+  const queryClient = useQueryClient();
   const metadata = useMemo(() => readVideoMetadata(study.metadata), [study.metadata]);
   const player = useVideoPlayer(metadata);
 
@@ -127,6 +130,48 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
       setActiveRunId(mutation.data.id);
     }
   }, [mutation.data]);
+
+  // Poll the active run until it reaches a terminal state.
+  const activeRunQuery = useQuery({
+    queryKey: ['tracking-run', activeRunId],
+    queryFn: ({ signal }) => {
+      if (!activeRunId) {
+        throw new Error('No active run.');
+      }
+      return getTrackingRun(activeRunId, signal);
+    },
+    enabled: Boolean(activeRunId),
+    refetchInterval: (query) => (
+      query.state.data && ['PENDING', 'RUNNING'].includes(query.state.data.status) ? 400 : false
+    ),
+  });
+
+  useEffect(() => {
+    const refreshed = activeRunQuery.data;
+    if (refreshed) {
+      setRuns((previous) => {
+        const index = previous.findIndex((item) => item.id === refreshed.id);
+        if (index === -1 || previous[index] === refreshed) {
+          return previous;
+        }
+        const next = [...previous];
+        next[index] = refreshed;
+        return next;
+      });
+    }
+  }, [activeRunQuery.data]);
+
+  const cancelMutation = useMutation({
+    mutationFn: () => {
+      if (!activeRunId) {
+        throw new Error('No active run to cancel.');
+      }
+      return cancelTrackingRun(activeRunId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['tracking-run', activeRunId] });
+    },
+  });
 
   const handleStartRun = () => {
     if (roi) {
@@ -320,6 +365,27 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
             <p className="mono text-[11px] text-[#5f756b]">
               {activeRun.tracker_name} from frame {activeRun.start_frame} · {activeRun.observations.length} observation{activeRun.observations.length === 1 ? '' : 's'}
             </p>
+            {(activeRun.status === 'PENDING' || activeRun.status === 'RUNNING') && (
+              <div className="tracking-rois">
+                <p className="tracking-hint" aria-live="polite">
+                  Tracking is executing in the background. Progress is saved after every frame.
+                </p>
+                <button
+                  type="button"
+                  className="study-button study-delete"
+                  onClick={() => cancelMutation.mutate()}
+                  disabled={cancelMutation.isPending}
+                >
+                  <OctagonX size={14} aria-hidden="true" />
+                  {cancelMutation.isPending ? 'Cancelling…' : 'Cancel run'}
+                </button>
+              </div>
+            )}
+            {activeRun.status === 'CANCELLED' && (
+              <p className="tracking-hint">
+                Run cancelled. Observations recorded before cancellation are preserved above.
+              </p>
+            )}
             {activeRun.status === 'FAILED' && (
               <p className="tracking-warning" role="alert">
                 {activeRun.error_message ?? 'The tracker stopped before completing the video.'}

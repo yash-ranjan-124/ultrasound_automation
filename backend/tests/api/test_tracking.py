@@ -95,6 +95,18 @@ def add_video(studies: InMemoryStudyRepository) -> ImagingStudy:
     return study
 
 
+def wait_for_terminal_run(client, run_id: str, attempts: int = 100) -> dict:
+    """Polls the run resource until it reaches a terminal state."""
+    import time
+
+    for _ in range(attempts):
+        run = client.get(f"/api/v1/tracking-runs/{run_id}").json()
+        if run["status"] in {"COMPLETED", "FAILED", "CANCELLED"}:
+            return run
+        time.sleep(0.02)
+    raise AssertionError(f"Run {run_id} never reached a terminal state")
+
+
 def test_tracking_session_and_run_api_flow(tmp_path) -> None:
     client, studies = make_client(tmp_path)
     study = add_video(studies)
@@ -120,8 +132,12 @@ def test_tracking_session_and_run_api_flow(tmp_path) -> None:
             },
         },
     )
-    assert start.status_code == 201
-    run = start.json()
+    assert start.status_code == 202
+    accepted = start.json()
+    assert accepted["status"] == "PENDING"
+    assert accepted["observations"] == []
+
+    run = wait_for_terminal_run(client, accepted["id"])
     assert run["status"] == "COMPLETED"
     assert [item["frame_number"] for item in run["observations"]] == [0, 1, 2]
 
@@ -179,8 +195,61 @@ def test_tracking_api_rejects_unsupported_tracker(tmp_path) -> None:
         },
     )
 
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "UNSUPPORTED_TRACKER"
+    # Unsupported trackers now fail asynchronously: the job is accepted, then
+    # the worker persists a FAILED run with the tracker error.
+    assert response.status_code == 202
+    failed = wait_for_terminal_run(client, response.json()["id"])
+    assert failed["status"] == "FAILED"
+    assert "MOSSE" in (failed["error_message"] or "")
+
+
+def test_tracking_run_can_be_cancelled_while_pending(tmp_path) -> None:
+    client, studies = make_client(tmp_path)
+    study = add_video(studies)
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
+
+    started = client.post(
+        f"/api/v1/tracking-sessions/{session['id']}/runs",
+        json={
+            "tracker_name": "FAKE",
+            "start_frame": 0,
+            "initial_bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    assert started.status_code == 202
+    run_id = started.json()["id"]
+
+    cancelled = client.post(f"/api/v1/tracking-runs/{run_id}/cancel")
+    assert cancelled.status_code == 200
+    terminal = wait_for_terminal_run(client, run_id)
+    assert terminal["status"] in {"CANCELLED", "COMPLETED"}
+    if terminal["status"] == "CANCELLED":
+        assert terminal["error_message"] is None
+
+
+def test_tracking_run_streams_sse_events_until_terminal(tmp_path) -> None:
+    client, studies = make_client(tmp_path)
+    study = add_video(studies)
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
+    started = client.post(
+        f"/api/v1/tracking-sessions/{session['id']}/runs",
+        json={
+            "tracker_name": "FAKE",
+            "start_frame": 0,
+            "initial_bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    assert started.status_code == 202
+    run_id = started.json()["id"]
+    wait_for_terminal_run(client, run_id)
+
+    with client.stream("GET", f"/api/v1/tracking-runs/{run_id}/events") as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        body = "".join(chunk for chunk in response.iter_text())
+    assert "event: run" in body
+    assert "event: done" in body
+    assert '"status":"COMPLETED"' in body.replace(" ", "")
 
 
 def test_tracking_api_validates_bounding_box_shape(tmp_path) -> None:

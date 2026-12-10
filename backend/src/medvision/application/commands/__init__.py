@@ -26,3 +26,5 @@ class StartTrackingCommand:
     start_frame: int
     initial_bounding_box: BoundingBox
     initial_source: ObservationSource = ObservationSource.MANUAL_INITIALIZATION
+    # Pre-generated run identity for the background job runner.
+    run_id: UUID | None = None

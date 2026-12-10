@@ -3,6 +3,7 @@ from .delete_study import DeleteStudyService
 from .study_catalog import StudyCatalogService
 from .tracking import CreateTrackingSessionService, StartTrackingService
 from .tracking_catalog import TrackingCatalogService
+from .tracking_jobs import TrackingJobService
 
 __all__ = [
     "CreateStudyService",
@@ -12,4 +13,5 @@ __all__ = [
     "StudyCatalogService",
     "StudyTypeResolver",
     "TrackingCatalogService",
+    "TrackingJobService",
 ]

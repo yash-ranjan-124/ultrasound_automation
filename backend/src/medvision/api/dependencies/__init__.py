@@ -6,9 +6,9 @@ from medvision.application.services import (
     CreateStudyService,
     CreateTrackingSessionService,
     DeleteStudyService,
-    StartTrackingService,
     StudyCatalogService,
     TrackingCatalogService,
+    TrackingJobService,
 )
 
 
@@ -31,8 +31,8 @@ def get_create_tracking_session_service(request: Request) -> CreateTrackingSessi
     )
 
 
-def get_start_tracking_service(request: Request) -> StartTrackingService:
-    return cast(StartTrackingService, request.app.state.start_tracking_service)
+def get_tracking_job_service(request: Request) -> TrackingJobService:
+    return cast(TrackingJobService, request.app.state.tracking_job_service)
 
 
 def get_tracking_catalog_service(request: Request) -> TrackingCatalogService:

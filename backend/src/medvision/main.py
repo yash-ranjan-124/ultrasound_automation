@@ -20,6 +20,7 @@ from medvision.application.services import (
     StudyCatalogService,
     StudyTypeResolver,
     TrackingCatalogService,
+    TrackingJobService,
 )
 from medvision.config import Settings
 from medvision.domain.exceptions import (
@@ -88,6 +89,7 @@ def create_app(
         try:
             yield
         finally:
+            application.state.tracking_job_service.shutdown()
             if engine is not None:
                 engine.dispose()
 
@@ -135,6 +137,9 @@ def create_app(
         runs=run_repository,
         video_readers=readers,
         trackers=trackers,
+    )
+    application.state.tracking_job_service = TrackingJobService(
+        blocking=application.state.start_tracking_service,
     )
     application.state.tracking_catalog_service = TrackingCatalogService(
         studies=active_repository,

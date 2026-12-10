@@ -66,7 +66,14 @@ class StartTrackingService:
     id_factory: Callable[[], UUID] = uuid4
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 
-    def execute(self, command: StartTrackingCommand) -> TrackingRunDTO:
+    def execute(
+        self,
+        command: StartTrackingCommand,
+        *,
+        should_cancel: Callable[[], bool] | None = None,
+        on_progress: Callable[[TrackingRun], None] | None = None,
+    ) -> TrackingRunDTO:
+        cancel_requested = should_cancel or (lambda: False)
         session = self.sessions.get_by_id(command.session_id)
         if session is None:
             raise TrackingSessionNotFoundError(command.session_id)
@@ -82,6 +89,16 @@ class StartTrackingService:
         run: TrackingRun | None = None
         observations: list[FrameObservation] = []
 
+        def cancelled_snapshot() -> TrackingRun:
+            assert run is not None
+            return replace(
+                run,
+                status=JobStatus.CANCELLED,
+                observations=tuple(observations),
+                completed_at=self.clock(),
+                error_message=None,
+            )
+
         try:
             tracker = self.trackers.create(command.tracker_name)
             reader.open(study.storage_key, study.filename)
@@ -91,10 +108,23 @@ class StartTrackingService:
                     f"Start frame {command.start_frame} is outside video range"
                 )
 
+            if cancel_requested():
+                run = TrackingRun(
+                    id=command.run_id or self.id_factory(),
+                    session_id=session.id,
+                    tracker_name=tracker.name,
+                    start_frame=command.start_frame,
+                    status=JobStatus.CANCELLED,
+                    observations=(),
+                    created_at=self.clock(),
+                )
+                self.runs.save(run)
+                return TrackingRunDTO.from_entity(run)
+
             initial_frame = reader.read_frame(command.start_frame)
             now = self.clock()
             run = TrackingRun(
-                id=self.id_factory(),
+                id=command.run_id or self.id_factory(),
                 session_id=session.id,
                 tracker_name=tracker.name,
                 start_frame=command.start_frame,
@@ -125,6 +155,10 @@ class StartTrackingService:
             )
             if next_frame < metadata.frame_count:
                 for frame in reader.iter_frames(next_frame):
+                    if cancel_requested():
+                        cancelled = cancelled_snapshot()
+                        self.runs.save(cancelled)
+                        return TrackingRunDTO.from_entity(cancelled)
                     result = tracker.track(frame)
                     if not result.success or result.bounding_box is None:
                         failed = replace(
@@ -145,6 +179,14 @@ class StartTrackingService:
                             confidence=result.confidence,
                         )
                     )
+                    if on_progress is not None:
+                        on_progress(
+                            replace(
+                                run,
+                                status=JobStatus.RUNNING,
+                                observations=tuple(observations),
+                            )
+                        )
 
             completed = replace(
                 run,

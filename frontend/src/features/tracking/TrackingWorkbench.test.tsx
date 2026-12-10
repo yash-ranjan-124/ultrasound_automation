@@ -190,7 +190,7 @@ describe('tracking workbench', () => {
 
     resolveRun?.({ ok: true, json: async () => completedRun });
     expect((await screen.findAllByText('COMPLETED')).length).toBeGreaterThan(0);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(3);
   });
 
   it('shows failure details and preserves partial history for a failed run', async () => {
@@ -258,11 +258,23 @@ describe('tracking workbench', () => {
         { frame_number: 2, bounding_box: { x: 0.31, y: 0.31, width: 0.3, height: 0.3 }, source: 'RETRACKED', confidence: null },
       ],
     };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
-      .mockResolvedValueOnce({ ok: true, json: async () => session })
-      .mockResolvedValueOnce({ ok: true, json: async () => completedRun })
-      .mockResolvedValueOnce({ ok: true, json: async () => correctedRun });
+    const runPosts: unknown[][] = [];
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions') {
+        return Promise.resolve({ ok: true, json: async () => session });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST') {
+        runPosts.push(JSON.parse(String(init.body)));
+        return Promise.resolve({ ok: true, json: async () => (runPosts.length === 1 ? completedRun : correctedRun) });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/')) {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      return Promise.reject(new Error('unexpected request'));
+    });
     vi.stubGlobal('fetch', fetchMock);
     renderWorkbench();
     await screen.findByText('synthetic-ultrasound.mp4');
@@ -276,15 +288,55 @@ describe('tracking workbench', () => {
     drawRoi(200, 140, 400, 340);
 
     expect(await screen.findByText(/Runs in this session \(2\)/)).toBeInTheDocument();
-    const runCall = fetchMock.mock.calls[3];
-    expect(runCall[0]).toBe('/api/v1/tracking-sessions/session-1/runs');
-    expect(JSON.parse(String(runCall[1].body))).toMatchObject({
+    expect(runPosts[1]).toMatchObject({
       tracker_name: 'CSRT',
       start_frame: 0,
       initial_source: 'MANUAL_CORRECTION',
     });
     expect(screen.getAllByText(/correction/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/· initial/).length).toBeGreaterThan(0);
+  });
+
+  it('polls a background run to completion and offers cancellation while running', async () => {
+    const pendingRun = { ...completedRun, status: 'PENDING', observations: [] };
+    const runningRun = { ...completedRun, status: 'RUNNING', observations: [completedRun.observations[0]] };
+    let polls = 0;
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions') {
+        return Promise.resolve({ ok: true, json: async () => session });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => pendingRun });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/') && url.endsWith('/cancel')) {
+        return Promise.resolve({ ok: true, json: async () => ({ ...completedRun, status: 'CANCELLED' }) });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/')) {
+        polls += 1;
+        return Promise.resolve({ ok: true, json: async () => (polls === 1 ? runningRun : completedRun) });
+      }
+      return Promise.reject(new Error('unexpected request'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWorkbench();
+    await screen.findByText('synthetic-ultrasound.mp4');
+
+    drawRoi(160, 120, 480, 360);
+    fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
+    // Let the background job start and the first poll land before asserting
+    // (mutation, query mount, and first refetch all resolve asynchronously).
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    expect(screen.getAllByText('RUNNING').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Cancel run/ })).toBeInTheDocument();
+    expect(screen.getByText(/executing in the background/)).toBeInTheDocument();
+
+    expect(await screen.findAllByText('COMPLETED')).not.toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /Cancel run/ })).not.toBeInTheDocument();
+    expect(polls).toBeGreaterThanOrEqual(2);
   });
 
   it('blocks the workbench for non-video studies', async () => {

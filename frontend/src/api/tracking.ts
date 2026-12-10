@@ -70,11 +70,13 @@ async function requestTrackingJson<T>(
   path: string,
   method: 'GET' | 'POST',
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
+    signal,
   });
 
   if (!response.ok) {
@@ -114,4 +116,18 @@ export const startTrackingRun = (sessionId: string, body: StartTrackingRunBody) 
     `/api/v1/tracking-sessions/${encodeURIComponent(sessionId)}/runs`,
     'POST',
     body,
+  );
+
+export const getTrackingRun = (runId: string, signal?: AbortSignal) =>
+  requestTrackingJson<TrackingRun>(
+    `/api/v1/tracking-runs/${encodeURIComponent(runId)}`,
+    'GET',
+    undefined,
+    signal,
+  );
+
+export const cancelTrackingRun = (runId: string) =>
+  requestTrackingJson<TrackingRun>(
+    `/api/v1/tracking-runs/${encodeURIComponent(runId)}/cancel`,
+    'POST',
   );

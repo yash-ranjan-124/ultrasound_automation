@@ -49,6 +49,8 @@ from medvision.infrastructure.persistence import (
     InMemoryTrackingRunRepository,
     InMemoryTrackingSessionRepository,
     SqlAlchemyStudyRepository,
+    SqlAlchemyTrackingRunRepository,
+    SqlAlchemyTrackingSessionRepository,
     create_database_engine,
 )
 from medvision.infrastructure.storage import LocalFileStorageAdapter
@@ -66,9 +68,11 @@ def create_app(
     active_settings = settings or Settings()
     engine: Engine | None = None
     active_repository = repository
+    session_factory: sessionmaker[Session] | None = None
     if active_repository is None:
         engine = create_database_engine(active_settings.database_url)
-        active_repository = SqlAlchemyStudyRepository(sessionmaker(engine, class_=Session))
+        session_factory = sessionmaker(engine, class_=Session)
+        active_repository = SqlAlchemyStudyRepository(session_factory)
 
     @asynccontextmanager
     async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
@@ -84,8 +88,19 @@ def create_app(
         lifespan=lifespan,
     )
     storage = LocalFileStorageAdapter(active_settings.storage_root)
-    session_repository = tracking_sessions or InMemoryTrackingSessionRepository()
-    run_repository = tracking_runs or InMemoryTrackingRunRepository()
+    if tracking_sessions is not None:
+        session_repository = tracking_sessions
+    elif session_factory is not None:
+        session_repository = SqlAlchemyTrackingSessionRepository(session_factory)
+    else:
+        session_repository = InMemoryTrackingSessionRepository()
+
+    if tracking_runs is not None:
+        run_repository = tracking_runs
+    elif session_factory is not None:
+        run_repository = SqlAlchemyTrackingRunRepository(session_factory)
+    else:
+        run_repository = InMemoryTrackingRunRepository()
     readers = video_reader_factory or OpenCVVideoReaderFactory(storage)
     trackers = tracker_factory or TrackerRegistry()
 

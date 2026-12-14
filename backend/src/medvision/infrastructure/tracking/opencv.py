@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import isfinite
 from typing import Any, cast
 
 import cv2
@@ -45,7 +46,11 @@ class _OpenCVTracker:
     def initialize(self, frame: VideoFrame, bounding_box: BoundingBox) -> None:
         self._tracker = None
         tracker = self._create_tracker()
-        pixel_box = bounding_box.to_pixels(frame.width, frame.height)
+        px, py, pw, ph = bounding_box.to_pixels(frame.width, frame.height)
+        if 0 <= px < frame.width and 0 <= py < frame.height:
+            pw = min(pw, frame.width - px)
+            ph = min(ph, frame.height - py)
+        pixel_box = (px, py, pw, ph)
 
         try:
             result = tracker.init(frame.pixels, pixel_box)
@@ -87,6 +92,12 @@ class _OpenCVTracker:
         self._tracker = None
 
     def _create_tracker(self) -> Any:
+        # Disable OpenCL JIT inside OpenCV tracking: on GPU/OpenCL hosts,
+        # TrackerKCF/TrackerCSRT kernel compilation can stall or exhaust virtual memory.
+        ocl = getattr(cv2, "ocl", None)
+        set_use_opencl = getattr(ocl, "setUseOpenCL", None)
+        if callable(set_use_opencl):
+            set_use_opencl(False)
         factory = self._factory or _resolve_constructor(self.name)
         try:
             return factory()
@@ -102,6 +113,8 @@ class _OpenCVTracker:
         frame_height: int,
     ) -> BoundingBox | None:
         x, y, width, height = (float(value) for value in pixel_box)
+        if not all(isfinite(value) for value in (x, y, width, height)):
+            return None
         if width <= 0 or height <= 0:
             return None
 

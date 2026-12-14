@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="1200" height="820" role="img" aria-label="MedVision AI Lab NIfTI Viewer and AI Research Panel Screen">
+  <rect width="1200" height="820" rx="14" fill="#dfe7df"/>
+  <rect x="14" y="14" width="1172" height="792" rx="10" fill="#edf2ec" stroke="#cbd9ce"/>
+  <rect x="14" y="14" width="1172" height="36" rx="10" fill="#e3ebe3"/>
+  <rect x="14" y="40" width="1172" height="10" fill="#e3ebe3"/>
+  <circle cx="38" cy="32" r="5.5" fill="#d97a72"/>
+  <circle cx="56" cy="32" r="5.5" fill="#e5be67"/>
+  <circle cx="74" cy="32" r="5.5" fill="#59b885"/>
+  <rect x="340" y="21" width="520" height="22" rx="5" fill="#f7faf6" stroke="#cddbd0"/>
+  <text x="600" y="36" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#5f756b">http://localhost:5000/studies/ba99b893-...</text>
+
+  <!-- Study Header -->
+  <text x="64" y="82" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#315e53">&#8592; All studies</text>
+  <text x="900" y="82" font-family="ui-monospace, monospace" font-size="10.5" fill="#71837b">RECORD DETAIL / TECHNICAL METADATA</text>
+  <text x="64" y="114" font-family="ui-monospace, monospace" font-size="10" fill="#168b7a">&#8212; REGISTERED IMAGING STUDY</text>
+  <text x="64" y="144" font-family="system-ui, sans-serif" font-size="28" font-weight="700" fill="#173d37">mri_case1_t1c.nii</text>
+  <rect x="900" y="116" width="110" height="32" rx="4" fill="#e6eff7"/>
+  <text x="955" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#25547a">RESEARCH VIEW</text>
+  <rect x="1022" y="116" width="114" height="32" rx="4" fill="#faeaea" stroke="#e4bebe"/>
+  <text x="1079" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#943232">Delete study</text>
+
+  <!-- Left: MedicalImageViewer -->
+  <rect x="64" y="176" width="524" height="430" rx="6" fill="#f8faf5" stroke="#cbd9ce"/>
+  <text x="86" y="204" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#173d37">IMAGE REVIEW · GET /API/V1/STUDIES/{ID}/FRAMES</text>
+  <rect x="86" y="218" width="480" height="270" rx="4" fill="#0d1413"/>
+  <!-- Stylized Axial Brain Slice -->
+  <ellipse cx="326" cy="353" rx="88" ry="104" fill="#2d3836" stroke="#9eb2ac" stroke-width="2"/>
+  <ellipse cx="326" cy="353" rx="74" ry="88" fill="#51625e"/>
+  <path d="M326 268 L326 438" stroke="#18211f" stroke-width="2.5"/>
+  <ellipse cx="305" cy="348" rx="14" ry="26" fill="#18211f"/>
+  <ellipse cx="347" cy="348" rx="14" ry="26" fill="#18211f"/>
+  <circle cx="364" cy="316" r="18" fill="#d9e4df"/>
+
+  <!-- Plane Switcher & Slice Slider -->
+  <text x="86" y="518" font-family="ui-monospace, monospace" font-size="10" fill="#71837b">PLANE</text>
+  <rect x="132" y="500" width="66" height="26" rx="4" fill="#173d37"/>
+  <text x="165" y="517" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#eff3d7">axial</text>
+  <rect x="204" y="500" width="76" height="26" rx="4" fill="#edf2ec" stroke="#cbd9ce"/>
+  <text x="242" y="517" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#315e53">coronal</text>
+  <rect x="286" y="500" width="76" height="26" rx="4" fill="#edf2ec" stroke="#cbd9ce"/>
+  <text x="324" y="517" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#315e53">sagittal</text>
+
+  <text x="86" y="556" font-family="ui-monospace, monospace" font-size="10" fill="#71837b">SLICE</text>
+  <rect x="132" y="549" width="350" height="6" rx="3" fill="#dce6de"/>
+  <rect x="132" y="549" width="175" height="6" rx="3" fill="#168b7a"/>
+  <circle cx="307" cy="552" r="7" fill="#173d37"/>
+  <text x="496" y="556" font-family="ui-monospace, monospace" font-size="11" fill="#315e53">77 / 154</text>
+  <text x="86" y="586" font-family="system-ui, sans-serif" font-size="11" fill="#71837b">Server-rendered PNG slices · radiological rotation · CT window/level when modality=CT</text>
+
+  <!-- Right: AIResearchPanel -->
+  <rect x="608" y="176" width="528" height="430" rx="6" fill="#f8faf5" stroke="#cbd9ce"/>
+  <text x="630" y="204" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#173d37">MODEL EXPERIMENTS (AI RESEARCH PANEL)</text>
+  <rect x="630" y="220" width="484" height="58" rx="5" fill="#e8f3ec" stroke="#168b7a" stroke-width="1.5"/>
+  <circle cx="648" cy="249" r="6" fill="#168b7a"/>
+  <text x="664" y="244" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#173d37">mock-mri-brain-seg v1.0.0</text>
+  <text x="664" y="262" font-family="system-ui, sans-serif" font-size="11" fill="#5f756b">Deterministic threshold segmentation for pipeline research &amp; education.</text>
+
+  <rect x="630" y="290" width="158" height="32" rx="4" fill="#edf2ec" stroke="#cbd9ce"/>
+  <text x="709" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#315e53">Check compatibility</text>
+  <rect x="798" y="290" width="136" height="32" rx="4" fill="#173d37"/>
+  <text x="866" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#eff3d7">Run inference</text>
+
+  <text x="630" y="344" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#176944">&#10003; Compatible: this study matches the model manifest (3D NIfTI · MRI).</text>
+
+  <!-- Inference Result Mask -->
+  <rect x="630" y="358" width="484" height="228" rx="5" fill="#ffffff" stroke="#d4dfd6"/>
+  <text x="648" y="382" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#173d37">INFERENCE RUN a1640041 · COMPLETED</text>
+  <text x="648" y="400" font-family="ui-monospace, monospace" font-size="10.5" fill="#5f756b">mask coverage 0.2498 · threshold 142.5 · model_hash: bundled-mock</text>
+  <rect x="648" y="412" width="448" height="136" rx="4" fill="#090d0c"/>
+  <ellipse cx="872" cy="480" rx="46" ry="52" fill="#ffffff" opacity="0.9"/>
+  <ellipse cx="872" cy="480" rx="22" ry="26" fill="#090d0c"/>
+  <text x="648" y="570" font-family="system-ui, sans-serif" font-size="10.5" fill="#71837b">Experimental deterministic mock output stored outside DB (/inference-runs/{id}/mask).</text>
+
+  <!-- Bottom Technical Metadata Table -->
+  <rect x="64" y="622" width="1072" height="156" rx="6" fill="#f8faf5" stroke="#cbd9ce"/>
+  <text x="86" y="648" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#173d37">TECHNICAL METADATA (ALLOWLISTED · NO PHI)</text>
+  <text x="86" y="680" font-family="ui-monospace, monospace" font-size="11.5" fill="#5f756b">shape</text>
+  <text x="280" y="680" font-family="ui-monospace, monospace" font-size="11.5" fill="#173d37">[240, 240, 155]</text>
+  <line x1="86" y1="692" x2="1114" y2="692" stroke="#e4ece5"/>
+  <text x="86" y="714" font-family="ui-monospace, monospace" font-size="11.5" fill="#5f756b">voxel_spacing</text>
+  <text x="280" y="714" font-family="ui-monospace, monospace" font-size="11.5" fill="#173d37">[1.0, 1.0, 1.0]</text>
+  <line x1="86" y1="726" x2="1114" y2="726" stroke="#e4ece5"/>
+  <text x="86" y="748" font-family="ui-monospace, monospace" font-size="11.5" fill="#5f756b">modality / format</text>
+  <text x="280" y="748" font-family="ui-monospace, monospace" font-size="11.5" fill="#173d37">MRI · NIfTI (.nii)</text>
+</svg>

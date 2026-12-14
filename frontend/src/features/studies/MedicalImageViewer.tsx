@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 
 const PLANES = ['axial', 'coronal', 'sagittal'] as const;
@@ -38,49 +38,60 @@ export function MedicalImageViewer({ studyId, studyType, modality }: MedicalImag
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const loadFrame = useCallback(
-    (signal: AbortSignal) => {
-      setLoading(true);
-      setError(null);
-      fetch(
-        frameUrl(studyId, sliceIndex, plane, windowCenter, windowWidth),
-        { signal, headers: { Accept: 'image/png' } },
-      )
-        .then(async (response) => {
-          if (!response.ok) {
-            const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-            throw new Error(payload?.error?.message ?? `Frame request returned ${response.status}`);
+  const loadFrame = useCallback(() => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const { signal } = controller;
+
+    setLoading(true);
+    setError(null);
+    fetch(
+      frameUrl(studyId, sliceIndex, plane, windowCenter, windowWidth),
+      { signal, headers: { Accept: 'image/png' } },
+    )
+      .then(async (response) => {
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+          throw new Error(payload?.error?.message ?? `Frame request returned ${response.status}`);
+        }
+        const count = Number(response.headers.get('X-Frame-Count'));
+        if (Number.isFinite(count) && count > 0) {
+          setSliceCount(count);
+        }
+        return response.blob();
+      })
+      .then((blob) => {
+        if (signal.aborted) {
+          return;
+        }
+        setImageSrc((previous) => {
+          if (previous) {
+            URL.revokeObjectURL(previous);
           }
-          const count = Number(response.headers.get('X-Frame-Count'));
-          if (Number.isFinite(count) && count > 0) {
-            setSliceCount(count);
-          }
-          return response.blob();
-        })
-        .then((blob) => {
-          setImageSrc((previous) => {
-            if (previous) {
-              URL.revokeObjectURL(previous);
-            }
-            return URL.createObjectURL(blob);
-          });
-        })
-        .catch((cause: unknown) => {
-          if (cause instanceof DOMException && cause.name === 'AbortError') {
-            return;
-          }
-          setError(cause instanceof Error ? cause.message : 'The frame could not be rendered.');
-        })
-        .finally(() => setLoading(false));
-    },
-    [studyId, sliceIndex, plane, windowCenter, windowWidth],
-  );
+          return URL.createObjectURL(blob);
+        });
+      })
+      .catch((cause: unknown) => {
+        if (signal.aborted || (cause instanceof DOMException && cause.name === 'AbortError')) {
+          return;
+        }
+        setError(cause instanceof Error ? cause.message : 'The frame could not be rendered.');
+      })
+      .finally(() => {
+        if (!signal.aborted) {
+          setLoading(false);
+        }
+      });
+  }, [studyId, sliceIndex, plane, windowCenter, windowWidth]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    loadFrame(controller.signal);
-    return () => controller.abort();
+    loadFrame();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [loadFrame]);
 
   useEffect(() => () => {
@@ -110,10 +121,7 @@ export function MedicalImageViewer({ studyId, studyType, modality }: MedicalImag
             <button
               type="button"
               className="study-button secondary"
-              onClick={() => {
-                const controller = new AbortController();
-                loadFrame(controller.signal);
-              }}
+              onClick={() => loadFrame()}
             >
               <RotateCw size={14} aria-hidden="true" /> Retry
             </button>

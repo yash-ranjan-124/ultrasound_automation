@@ -131,6 +131,11 @@ class ModelCompatibilityValidator:
             reasons.append(
                 "MRI segmentation runs on NIfTI volumes; DICOM series are not supported yet."
             )
+        if model.task_type == "ct-lung-candidates" and study.study_type is not StudyType.NIFTI:
+            reasons.append(
+                "Lung CT candidate detection runs on NIfTI volumes; "
+                "DICOM series are not supported yet."
+            )
         if model.status.value not in {"EXPERIMENTAL", "RESEARCH_VALIDATED", "EXTERNALLY_VALIDATED"}:
             reasons.append(f"Model status is {model.status.value}; inference is disabled.")
 

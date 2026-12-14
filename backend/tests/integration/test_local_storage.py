@@ -37,7 +37,12 @@ def test_storage_rejects_symlink_escape(tmp_path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     root.mkdir()
-    (root / "escape").symlink_to(outside, target_is_directory=True)
+    try:
+        (root / "escape").symlink_to(outside, target_is_directory=True)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink creation requires Developer Mode or elevated privilege")
+        raise
     storage = LocalFileStorageAdapter(root)
 
     with pytest.raises(StorageError):

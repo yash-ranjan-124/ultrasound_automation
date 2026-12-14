@@ -122,6 +122,19 @@ class StartTrackingService:
                 return TrackingRunDTO.from_entity(run)
 
             initial_frame = reader.read_frame(command.start_frame)
+            if cancel_requested():
+                cancelled = TrackingRun(
+                    id=command.run_id or self.id_factory(),
+                    session_id=session.id,
+                    tracker_name=tracker.name,
+                    start_frame=command.start_frame,
+                    status=JobStatus.CANCELLED,
+                    observations=(),
+                    created_at=self.clock(),
+                    completed_at=self.clock(),
+                )
+                self.runs.save(cancelled)
+                return TrackingRunDTO.from_entity(cancelled)
             now = self.clock()
             run = TrackingRun(
                 id=command.run_id or self.id_factory(),

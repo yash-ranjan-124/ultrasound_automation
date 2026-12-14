@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -16,6 +17,7 @@ class DeleteStudyService:
 
     repository: StudyRepository
     storage: StoragePort
+    cleanup_hooks: tuple[Callable[[UUID], None], ...] = ()
 
     def execute(self, study_id: UUID) -> None:
         study = self.repository.get_by_id(study_id)
@@ -23,4 +25,6 @@ class DeleteStudyService:
             raise StudyNotFoundError(study_id)
         if self.storage.exists(study.storage_key):
             self.storage.delete(study.storage_key)
+        for hook in self.cleanup_hooks:
+            hook(study_id)
         self.repository.delete(study_id)

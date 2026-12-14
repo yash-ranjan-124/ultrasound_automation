@@ -30,3 +30,14 @@ def test_clients_are_tracked_independently() -> None:
     assert limiter.allow("a", lambda: 0.0) is True
     assert limiter.allow("b", lambda: 0.0) is True
     assert limiter.allow("a", lambda: 0.0) is False
+
+
+def test_stale_client_buckets_are_pruned() -> None:
+    clock = {"now": 0.0}
+    limiter = SlidingWindowRateLimiter(limit=1, window_seconds=10.0)
+    tick = lambda: clock["now"]  # noqa: E731
+
+    assert limiter.allow("old-client", tick) is True
+    clock["now"] = 15.0
+    assert limiter.allow("new-client", tick) is True
+    assert "old-client" not in limiter._events

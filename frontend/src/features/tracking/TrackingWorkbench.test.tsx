@@ -70,7 +70,12 @@ beforeEach(() => {
   vi.stubGlobal('PointerEvent', TestPointerEvent);
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({ ok: true, json: async () => videoStudy }),
+    vi.fn((url: string) => {
+      if (url.endsWith('/tracking-sessions')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      return Promise.resolve({ ok: true, json: async () => videoStudy });
+    }),
   );
   vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({
     x: 0, y: 0, width: 640, height: 480, top: 0, left: 0, bottom: 480, right: 640, toJSON: () => ({}),
@@ -119,10 +124,24 @@ describe('tracking workbench', () => {
   });
 
   it('runs tracking after ROI selection and reports observations', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
-      .mockResolvedValueOnce({ ok: true, json: async () => session })
-      .mockResolvedValueOnce({ ok: true, json: async () => completedRun });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => session });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/')) {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      return Promise.reject(new Error(`unexpected request: ${url}`));
+    });
     vi.stubGlobal('fetch', fetchMock);
     renderWorkbench();
     await screen.findByText('synthetic-ultrasound.mp4');
@@ -135,28 +154,33 @@ describe('tracking workbench', () => {
 
     const calls = fetchMock.mock.calls.map(([url, init]) => ({ url, init }));
     expect(calls[0].url).toBe('/api/v1/studies/mv-2026-009');
-    expect(calls[1]).toMatchObject({
-      url: '/api/v1/studies/mv-2026-009/tracking-sessions',
-      init: { method: 'POST' },
-    });
-    expect(calls[2]).toMatchObject({
-      url: '/api/v1/tracking-sessions/session-1/runs',
-      init: {
-        method: 'POST',
-        body: JSON.stringify({
-          tracker_name: 'CSRT',
-          start_frame: 0,
-          initial_bounding_box: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
-        }),
-      },
-    });
+    expect(calls.some((c) => c.url === '/api/v1/studies/mv-2026-009/tracking-sessions' && c.init?.method === 'POST')).toBe(true);
+    expect(calls.some((c) => c.url === '/api/v1/tracking-sessions/session-1/runs' && c.init?.method === 'POST' && c.init?.body === JSON.stringify({
+      tracker_name: 'CSRT',
+      start_frame: 0,
+      initial_bounding_box: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+    }))).toBe(true);
   });
 
   it('switches the tracker used for the run', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
-      .mockResolvedValueOnce({ ok: true, json: async () => session })
-      .mockResolvedValueOnce({ ok: true, json: async () => completedRun });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => session });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/')) {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      return Promise.reject(new Error(`unexpected request: ${url}`));
+    });
     vi.stubGlobal('fetch', fetchMock);
     renderWorkbench();
     await screen.findByText('synthetic-ultrasound.mp4');
@@ -166,16 +190,31 @@ describe('tracking workbench', () => {
     fireEvent.click(screen.getByRole('button', { name: /Start tracking run/ }));
 
     expect((await screen.findAllByText('COMPLETED')).length).toBeGreaterThan(0);
-    const runCall = fetchMock.mock.calls[2];
-    expect(JSON.parse(String(runCall[1].body)).tracker_name).toBe('KCF');
+    const runCall = fetchMock.mock.calls.find(([url, init]) => url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST');
+    expect(runCall).toBeDefined();
+    expect(JSON.parse(String(runCall![1]?.body)).tracker_name).toBe('KCF');
   });
 
   it('prevents duplicate submissions while a run is executing', async () => {
     let resolveRun: ((value: unknown) => void) | undefined;
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
-      .mockResolvedValueOnce({ ok: true, json: async () => session })
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveRun = resolve; }));
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => session });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST') {
+        return new Promise((resolve) => { resolveRun = resolve; });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/')) {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      return Promise.reject(new Error(`unexpected request: ${url}`));
+    });
     vi.stubGlobal('fetch', fetchMock);
     renderWorkbench();
     await screen.findByText('synthetic-ultrasound.mp4');
@@ -200,10 +239,21 @@ describe('tracking workbench', () => {
       error_message: 'Tracker lost the target after frame 1.',
       observations: completedRun.observations.slice(0, 1),
     };
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
-      .mockResolvedValueOnce({ ok: true, json: async () => session })
-      .mockResolvedValueOnce({ ok: true, json: async () => failedRun }));
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => session });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs' && init?.method === 'POST') {
+        return Promise.resolve({ ok: true, json: async () => failedRun });
+      }
+      return Promise.resolve({ ok: true, json: async () => failedRun });
+    }));
     renderWorkbench();
     await screen.findByText('synthetic-ultrasound.mp4');
 
@@ -217,15 +267,21 @@ describe('tracking workbench', () => {
   });
 
   it('surfaces API errors with the server message', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => videoStudy })
-      .mockResolvedValueOnce({
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
+      }
+      return Promise.resolve({
         ok: false,
         status: 400,
         json: async () => ({
           error: { code: 'INVALID_BOUNDING_BOX', message: 'The supplied bounding box is outside normalized image bounds.' },
         }),
-      }));
+      });
+    }));
     renderWorkbench();
     await screen.findByText('synthetic-ultrasound.mp4');
 
@@ -262,6 +318,9 @@ describe('tracking workbench', () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/v1/studies/mv-2026-009') {
         return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
       }
       if (url === '/api/v1/studies/mv-2026-009/tracking-sessions') {
         return Promise.resolve({ ok: true, json: async () => session });
@@ -304,6 +363,9 @@ describe('tracking workbench', () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/v1/studies/mv-2026-009') {
         return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions' && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve({ ok: true, json: async () => [] });
       }
       if (url === '/api/v1/studies/mv-2026-009/tracking-sessions') {
         return Promise.resolve({ ok: true, json: async () => session });
@@ -357,5 +419,29 @@ describe('tracking workbench', () => {
     fireEvent(video, new Event('error'));
 
     expect(await screen.findByText(/cannot be played in your browser/i)).toBeInTheDocument();
+  });
+
+  it('restores persisted session and run history on mount', async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url === '/api/v1/studies/mv-2026-009') {
+        return Promise.resolve({ ok: true, json: async () => videoStudy });
+      }
+      if (url === '/api/v1/studies/mv-2026-009/tracking-sessions') {
+        return Promise.resolve({ ok: true, json: async () => [session] });
+      }
+      if (url === '/api/v1/tracking-sessions/session-1/runs') {
+        return Promise.resolve({ ok: true, json: async () => [completedRun] });
+      }
+      if (url.startsWith('/api/v1/tracking-runs/')) {
+        return Promise.resolve({ ok: true, json: async () => completedRun });
+      }
+      return Promise.reject(new Error(`unexpected request: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWorkbench();
+
+    expect(await screen.findByText(/Runs in this session \(1\)/)).toBeInTheDocument();
+    expect(screen.getAllByText('COMPLETED').length).toBeGreaterThan(0);
+    expect(screen.getByText(/2 observations/)).toBeInTheDocument();
   });
 });

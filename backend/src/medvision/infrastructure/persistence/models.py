@@ -30,6 +30,8 @@ class StudyRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     study_metadata: Mapped[dict[str, object]] = mapped_column("metadata", JSON, nullable=False)
 
+    __table_args__ = (Index("ix_medvision_studies_created_at", "created_at"),)
+
 
 class TrackingSessionRecord(Base):
     __tablename__ = "medvision_tracking_sessions"

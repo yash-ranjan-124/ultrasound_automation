@@ -120,3 +120,29 @@ def test_real_opencv_tracker_smoke_on_static_high_contrast_object(
     assert result.bounding_box is not None
     assert 0 <= result.bounding_box.x <= 1
     assert 0 <= result.bounding_box.y <= 1
+
+
+def test_tracker_clamps_right_edge_pixel_rounding_and_ignores_nan() -> None:
+    stub = StubTracker(update_result=(True, (float("nan"), 1.0, 2.0, 2.0)))
+    tracker = OpenCVCSRTTracker(factory=lambda: stub)
+    odd_frame = VideoFrame(
+        frame_number=0,
+        width=3,
+        height=3,
+        pixels=np.zeros((3, 3, 3), dtype=np.uint8),
+    )
+
+    tracker.initialize(odd_frame, BoundingBox(0.5, 0.0, 0.5, 1.0))
+    assert stub.initial_box == (2, 0, 1, 3)
+
+    result = tracker.track(odd_frame)
+    assert result.success is False
+    assert result.bounding_box is None
+
+
+def test_tracker_disables_opencv_opencl_during_initialization() -> None:
+    tracker = OpenCVKCFTracker()
+    tracker.initialize(make_frame(), BoundingBox(0.1, 0.1, 0.2, 0.3))
+    ocl = getattr(cv2, "ocl", None)
+    if ocl is not None and hasattr(ocl, "useOpenCL"):
+        assert ocl.useOpenCL() is False

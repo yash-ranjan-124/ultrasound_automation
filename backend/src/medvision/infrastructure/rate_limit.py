@@ -20,6 +20,14 @@ class SlidingWindowRateLimiter:
     def allow(self, key: str, clock: Callable[[], float] = time.monotonic) -> bool:
         now = clock()
         with self._lock:
+            stale_keys = [
+                candidate
+                for candidate, bucket in self._events.items()
+                if candidate != key and (not bucket or now - bucket[-1] >= self._window)
+            ]
+            for stale in stale_keys:
+                self._events.pop(stale, None)
+
             events = self._events[key]
             while events and now - events[0] >= self._window:
                 events.popleft()

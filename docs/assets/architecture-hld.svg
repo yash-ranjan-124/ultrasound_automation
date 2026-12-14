@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="MedVision AI Lab High-Level Design Architecture Diagram">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#168b7a"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#315e53"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="660" rx="14" fill="#edf2ec"/>
+  <rect x="16" y="16" width="1168" height="628" rx="10" fill="#f8faf5" stroke="#cbd9ce"/>
+
+  <text x="48" y="56" font-family="ui-monospace, monospace" font-size="11" letter-spacing="1.4" fill="#168b7a">HIGH-LEVEL DESIGN · MODULAR MONOLITH</text>
+  <text x="48" y="86" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#173d37">System Context &amp; Inward Dependency Flow</text>
+  <text x="48" y="108" font-family="system-ui, sans-serif" font-size="12.5" fill="#5f756b">API &#8594; Application &#8594; Domain &#8592; Infrastructure  |  Domain remains isolated from FastAPI, SQLAlchemy, OpenCV, and Pillow</text>
+
+  <!-- Frontend Client Tier -->
+  <rect x="44" y="136" width="248" height="468" rx="8" fill="#edf2ec" stroke="#cbd9ce"/>
+  <text x="64" y="164" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#168b7a">BROWSER CLIENT (PORT 5000)</text>
+  <text x="64" y="184" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#173d37">React 18 + TypeScript</text>
+  <text x="64" y="202" font-family="ui-monospace, monospace" font-size="10.5" fill="#5f756b">Vite · TanStack Query · Tailwind</text>
+
+  <rect x="64" y="222" width="208" height="62" rx="6" fill="#ffffff" stroke="#d4dfd6"/>
+  <text x="80" y="246" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#173d37">Overview &amp; Registry</text>
+  <text x="80" y="266" font-family="ui-monospace, monospace" font-size="10.5" fill="#5f756b">/ · /studies (XHR upload)</text>
+
+  <rect x="64" y="298" width="208" height="78" rx="6" fill="#ffffff" stroke="#d4dfd6"/>
+  <text x="80" y="322" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#173d37">Tracking Workbench</text>
+  <text x="80" y="341" font-family="ui-monospace, monospace" font-size="10.5" fill="#5f756b">/studies/:id/track</text>
+  <text x="80" y="359" font-family="ui-monospace, monospace" font-size="10" fill="#71837b">RoiCanvas + rAF Overlay</text>
+
+  <rect x="64" y="390" width="208" height="78" rx="6" fill="#ffffff" stroke="#d4dfd6"/>
+  <text x="80" y="414" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#173d37">Imaging &amp; AI Panel</text>
+  <text x="80" y="433" font-family="ui-monospace, monospace" font-size="10.5" fill="#5f756b">/studies/:id (MPR + CT W/L)</text>
+  <text x="80" y="451" font-family="ui-monospace, monospace" font-size="10" fill="#71837b">Validate &#8594; Mock Infer &#8594; Mask</text>
+
+  <rect x="64" y="484" width="208" height="96" rx="6" fill="#173d37"/>
+  <text x="80" y="510" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#d5eb80">VITE /API PROXY</text>
+  <text x="80" y="532" font-family="system-ui, sans-serif" font-size="12" fill="#e2efe2">Proxies /api/* requests to</text>
+  <text x="80" y="550" font-family="ui-monospace, monospace" font-size="11" fill="#acd1b9">http://127.0.0.1:8000</text>
+  <text x="80" y="568" font-family="ui-monospace, monospace" font-size="10" fill="#8bb59e">HTTP 200/206/416 &amp; JSON</text>
+
+  <!-- Arrow Client -> Backend API -->
+  <line x1="292" y1="368" x2="338" y2="368" stroke="#168b7a" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Backend Modular Monolith -->
+  <rect x="342" y="136" width="548" height="468" rx="8" fill="#eef4ef" stroke="#168b7a" stroke-width="1.5"/>
+  <text x="364" y="164" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#168b7a">FASTAPI BACKEND MODULAR MONOLITH (PORT 8000)</text>
+
+  <!-- API Layer -->
+  <rect x="364" y="182" width="504" height="88" rx="6" fill="#ffffff" stroke="#cbd9ce"/>
+  <text x="382" y="204" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#315e53">API LAYER · /api/v1/* (FastAPI + Pydantic v2)</text>
+  <text x="382" y="226" font-family="ui-monospace, monospace" font-size="11" fill="#173d37">studies.py · video.py · frames.py · tracking.py · tracking_evaluation.py · ai.py · annotations.py · health.py</text>
+  <text x="382" y="250" font-family="system-ui, sans-serif" font-size="11.5" fill="#5f756b">Streamed upload limit (512 MiB) · Sliding-window rate limiter · Sanitized JSON error envelopes</text>
+
+  <line x1="616" y1="270" x2="616" y2="294" stroke="#315e53" stroke-width="2" marker-end="url(#arrowDark)"/>
+
+  <!-- Application Layer -->
+  <rect x="364" y="298" width="504" height="100" rx="6" fill="#ffffff" stroke="#cbd9ce"/>
+  <text x="382" y="320" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#315e53">APPLICATION LAYER · Use Cases &amp; Bounded Worker Pool</text>
+  <text x="382" y="342" font-family="ui-monospace, monospace" font-size="10.5" fill="#173d37">CreateStudyService · DeleteStudyService · StudyCatalogService · RenderStudyImageService</text>
+  <text x="382" y="362" font-family="ui-monospace, monospace" font-size="10.5" fill="#173d37">TrackingJobService (ThreadPoolExecutor: 2 workers, 16 queue) · StartTrackingService · InferenceService</text>
+  <text x="382" y="382" font-family="system-ui, sans-serif" font-size="11" fill="#5f756b">Validates sessions/studies, coordinates cancellation, enforces compatibility before inference</text>
+
+  <line x1="616" y1="398" x2="616" y2="422" stroke="#315e53" stroke-width="2" marker-end="url(#arrowDark)"/>
+
+  <!-- Domain Layer -->
+  <rect x="364" y="426" width="504" height="80" rx="6" fill="#173d37"/>
+  <text x="382" y="448" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#d5eb80">DOMAIN CORE · Pure Python (Zero Framework Imports)</text>
+  <text x="382" y="470" font-family="ui-monospace, monospace" font-size="11" fill="#eff3d7">ImagingStudy · TrackingSession · TrackingRun · FrameObservation · BoundingBox [0..1] · evaluation.py</text>
+  <text x="382" y="490" font-family="ui-monospace, monospace" font-size="10.5" fill="#acd1b9">Inward-facing Protocol ports: StoragePort · StudyRepository · VideoReaderPort · ObjectTracker</text>
+
+  <!-- Infrastructure Adapters -->
+  <rect x="364" y="524" width="504" height="64" rx="6" fill="#ffffff" stroke="#cbd9ce"/>
+  <text x="382" y="546" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#315e53">INFRASTRUCTURE ADAPTERS (Implements Domain Ports)</text>
+  <text x="382" y="568" font-family="ui-monospace, monospace" font-size="10.5" fill="#173d37">SQLAlchemy 2 + psycopg · LocalFileStorage · OpenCV 5.0 (CSRT/KCF, OCL off) · nibabel · pydicom · Pillow</text>
+
+  <line x1="616" y1="524" x2="616" y2="509" stroke="#168b7a" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- External Storage & DB Tier -->
+  <rect x="932" y="136" width="228" height="468" rx="8" fill="#edf2ec" stroke="#cbd9ce"/>
+  <text x="952" y="164" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#168b7a">DURABLE &amp; LOCAL STORES</text>
+
+  <rect x="952" y="190" width="188" height="170" rx="6" fill="#ffffff" stroke="#cbd9ce"/>
+  <text x="970" y="216" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#173d37">PostgreSQL</text>
+  <text x="970" y="236" font-family="ui-monospace, monospace" font-size="10" fill="#168b7a">Alembic Migrations</text>
+  <text x="970" y="262" font-family="ui-monospace, monospace" font-size="10.5" fill="#315e53">&#8226; medvision_studies</text>
+  <text x="970" y="282" font-family="ui-monospace, monospace" font-size="10.5" fill="#315e53">&#8226; tracking_sessions</text>
+  <text x="970" y="302" font-family="ui-monospace, monospace" font-size="10.5" fill="#315e53">&#8226; tracking_runs</text>
+  <text x="970" y="322" font-family="ui-monospace, monospace" font-size="10.5" fill="#315e53">&#8226; frame_observations</text>
+  <text x="970" y="346" font-family="system-ui, sans-serif" font-size="10.5" fill="#71837b">CASCADE deletes · In-memory fallback</text>
+
+  <rect x="952" y="382" width="188" height="142" rx="6" fill="#ffffff" stroke="#cbd9ce"/>
+  <text x="970" y="408" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#173d37">Blob File Storage</text>
+  <text x="970" y="428" font-family="ui-monospace, monospace" font-size="10" fill="#168b7a">STORAGE_ROOT</text>
+  <text x="970" y="454" font-family="ui-monospace, monospace" font-size="10" fill="#315e53">studies/{id}/source.*</text>
+  <text x="970" y="474" font-family="ui-monospace, monospace" font-size="10" fill="#315e53">inference/{id}/mask.png</text>
+  <text x="970" y="502" font-family="system-ui, sans-serif" font-size="10.5" fill="#71837b">Symlink &amp; traversal guard</text>
+
+  <rect x="952" y="538" width="188" height="48" rx="6" fill="#f5eedb" stroke="#e2d1a7"/>
+  <text x="970" y="559" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#7c5d19">IN-PROCESS MEMORY</text>
+  <text x="970" y="575" font-family="system-ui, sans-serif" font-size="10.5" fill="#7c5d19">Inference runs &amp; Annotations</text>
+
+  <!-- Arrows Infra -> Stores -->
+  <line x1="868" y1="544" x2="948" y2="280" stroke="#168b7a" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="868" y1="560" x2="948" y2="454" stroke="#168b7a" stroke-width="2" marker-end="url(#arrow)"/>
+</svg>

@@ -113,6 +113,15 @@ class InferenceService:
             raise ValueError("This inference run has no stored mask")
         return key
 
+    def delete_for_study(self, study_id: UUID) -> None:
+        run_ids = [run_id for run_id, run in self.runs.items() if run.study_id == study_id]
+        for run_id in run_ids:
+            run = self.runs.pop(run_id)
+            result = run.result if isinstance(run.result, dict) else {}
+            key = result.get("storage_key")
+            if isinstance(key, str) and self.storage.exists(key):
+                self.storage.delete(key)
+
     def _study(self, study_id: UUID) -> ImagingStudy:
         study = self.repository.get_by_id(study_id)
         if study is None:

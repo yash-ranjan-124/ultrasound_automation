@@ -176,6 +176,41 @@ def test_tracking_api_returns_stable_not_found_errors(tmp_path) -> None:
     assert run_response.status_code == 404
     assert run_response.json()["error"]["code"] == "TRACKING_RUN_NOT_FOUND"
 
+    missing_session_run = client.post(
+        f"/api/v1/tracking-sessions/{uuid4()}/runs",
+        json={
+            "tracker_name": "FAKE",
+            "start_frame": 0,
+            "initial_bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    assert missing_session_run.status_code == 404
+    assert missing_session_run.json()["error"]["code"] == "TRACKING_SESSION_NOT_FOUND"
+
+
+def test_tracking_queue_full_returns_503_error_envelope(tmp_path) -> None:
+    from medvision.domain.exceptions import TrackingQueueFullError
+
+    client, studies = make_client(tmp_path)
+    study = add_video(studies)
+    session = client.post(f"/api/v1/studies/{study.id}/tracking-sessions").json()
+
+    class FullQueueService:
+        def submit(self, _command):
+            raise TrackingQueueFullError("Tracking queue is full")
+
+    client.app.state.tracking_job_service = FullQueueService()
+    response = client.post(
+        f"/api/v1/tracking-sessions/{session['id']}/runs",
+        json={
+            "tracker_name": "FAKE",
+            "start_frame": 0,
+            "initial_bounding_box": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+        },
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "TRACKING_QUEUE_FULL"
+
 
 def test_tracking_api_rejects_unsupported_tracker(tmp_path) -> None:
     client, studies = make_client(tmp_path)

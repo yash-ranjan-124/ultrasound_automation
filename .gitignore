@@ -1,19 +1,101 @@
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-node_modules/
-dist/
+# ==============================================================================
+# Secrets, Environment & Credentials (Security)
+# ==============================================================================
 .env
 .env.*
 !.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+*credentials*.json
+*service-account*.json
+.pypirc
+.npmrc
+
+# ==============================================================================
+# Medical Imaging Data, Storage & Potential PHI (Privacy)
+# ==============================================================================
+backend/data/
+data/
 uploads/
 exports/
-backend/data/
-.vscode
+storage/
+*.dcm
+*.dicom
+*.nii
+*.nii.gz
+*.gz
+*.nrrd
+*.mha
+*.mhd
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+
+# ==============================================================================
+# Python / Backend Environment, Caches & Build
+# ==============================================================================
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# ==============================================================================
+# Node / Frontend Dependencies, Build & Coverage
+# ==============================================================================
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ==============================================================================
+# OS Metadata, Editors, Notebooks & Scratch Logs
+# ==============================================================================
+._*
 .DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.vscode/
+.vscode
+.idea/
+.ipynb_checkpoints/
+*.swp
+*.swo
+*~
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+.cache/
 cv
 logg.json
-

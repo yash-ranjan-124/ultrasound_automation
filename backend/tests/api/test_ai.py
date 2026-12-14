@@ -161,3 +161,54 @@ def test_inference_rejects_incompatible_study_with_reasons(tmp_path: Path) -> No
     run = response.json()
     assert run["status"] == "FAILED"
     assert "modality" in run["error_details"]
+
+
+def test_ct_dicom_reports_incompatibility_consistently(tmp_path: Path) -> None:
+    client, studies = make_client(tmp_path)
+    study = register(
+        studies,
+        tmp_path,
+        study_type=StudyType.DICOM,
+        modality=StudyModality.CT,
+        filename="lung.dcm",
+        content=b"synthetic-dicom",
+    )
+
+    validation = client.post(
+        "/api/v1/models/mock-ct-lung-candidates/validate",
+        json={"study_id": str(study.id)},
+    )
+    assert validation.status_code == 200
+    assert validation.json()["compatible"] is False
+    assert any("DICOM" in reason for reason in validation.json()["reasons"])
+
+    inference = client.post(
+        "/api/v1/models/mock-ct-lung-candidates/infer",
+        json={"study_id": str(study.id)},
+    )
+    assert inference.status_code == 200
+    assert inference.json()["status"] == "FAILED"
+    assert "DICOM" in inference.json()["error_details"]
+
+
+def test_deleting_study_removes_stored_inference_masks(tmp_path: Path) -> None:
+    client, studies = make_client(tmp_path)
+    study = register(
+        studies,
+        tmp_path,
+        study_type=StudyType.NIFTI,
+        modality=StudyModality.MRI,
+        filename="brain.nii",
+        content=make_nifti_volume(),
+    )
+
+    infer = client.post("/api/v1/models/mock-mri-brain-seg/infer", json={"study_id": str(study.id)})
+    assert infer.status_code == 200
+    run_id = infer.json()["id"]
+    mask_path = tmp_path / "storage" / "inference" / run_id / "mask.png"
+    assert mask_path.is_file()
+
+    deleted = client.delete(f"/api/v1/studies/{study.id}")
+    assert deleted.status_code == 204
+    assert not mask_path.exists()
+    assert client.get(f"/api/v1/inference-runs/{run_id}").status_code == 404

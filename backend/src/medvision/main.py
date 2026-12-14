@@ -38,6 +38,7 @@ from medvision.domain.exceptions import (
     StudyNotFoundError,
     TrackerInitializationError,
     TrackerUnavailableError,
+    TrackingQueueFullError,
     TrackingRunNotFoundError,
     TrackingSessionNotFoundError,
     UnsupportedStudyTypeError,
@@ -135,15 +136,6 @@ def create_app(
         resolver=StudyTypeResolver(),
     )
     application.state.study_catalog_service = StudyCatalogService(active_repository)
-    application.state.delete_study_service = DeleteStudyService(
-        repository=active_repository,
-        storage=storage,
-    )
-    application.state.render_study_image_service = RenderStudyImageService(
-        repository=active_repository,
-        storage=storage,
-        renderer=PillowMedicalImageRenderer(),
-    )
     from medvision.application.services.ai_registry import (
         ModelCompatibilityValidator,
         ModelRegistry,
@@ -158,6 +150,19 @@ def create_app(
         validator=ModelCompatibilityValidator(models=ModelRegistry()),
         repository=active_repository,
         storage=storage,
+    )
+    application.state.delete_study_service = DeleteStudyService(
+        repository=active_repository,
+        storage=storage,
+        cleanup_hooks=(
+            application.state.inference_service.delete_for_study,
+            application.state.annotation_service.delete_for_study,
+        ),
+    )
+    application.state.render_study_image_service = RenderStudyImageService(
+        repository=active_repository,
+        storage=storage,
+        renderer=PillowMedicalImageRenderer(),
     )
     application.state.create_tracking_session_service = CreateTrackingSessionService(
         studies=active_repository,
@@ -229,6 +234,16 @@ def create_app(
             404,
             "TRACKING_RUN_NOT_FOUND",
             "The requested tracking run does not exist.",
+        )
+
+    @application.exception_handler(TrackingQueueFullError)
+    async def tracking_queue_full_error(
+        _request: Request, _exc: TrackingQueueFullError
+    ) -> JSONResponse:
+        return error_response(
+            503,
+            "TRACKING_QUEUE_FULL",
+            "Tracking queue is full; retry shortly.",
         )
 
     @application.exception_handler(InvalidBoundingBoxError)

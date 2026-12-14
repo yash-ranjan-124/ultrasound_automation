@@ -9,8 +9,13 @@ from medvision.application.commands import StartTrackingCommand
 from medvision.application.dto import TrackingRunDTO
 from medvision.application.services import StartTrackingService
 from medvision.domain.entities import TrackingRun
-from medvision.domain.enums import JobStatus
-from medvision.domain.exceptions import TrackingRunNotFoundError
+from medvision.domain.enums import JobStatus, StudyType
+from medvision.domain.exceptions import (
+    InvalidTrackingStudyError,
+    StudyNotFoundError,
+    TrackingRunNotFoundError,
+    TrackingSessionNotFoundError,
+)
 
 TERMINAL_STATUSES = {
     JobStatus.COMPLETED,
@@ -55,6 +60,15 @@ class TrackingJobService:
             return len(self._futures)
 
     def submit(self, command: StartTrackingCommand) -> TrackingRunDTO:
+        session = self.blocking.sessions.get_by_id(command.session_id)
+        if session is None:
+            raise TrackingSessionNotFoundError(command.session_id)
+        study = self.blocking.studies.get_by_id(session.study_id)
+        if study is None:
+            raise StudyNotFoundError(session.study_id)
+        if study.study_type is not StudyType.VIDEO:
+            raise InvalidTrackingStudyError("Tracking requires a video imaging study")
+
         with self._lock:
             if len(self._futures) >= self.max_pending:
                 from medvision.domain.exceptions import TrackingQueueFullError
@@ -63,53 +77,53 @@ class TrackingJobService:
                     f"Tracking queue is full ({self.max_pending} pending jobs)"
                 )
 
-        run = TrackingRun(
-            id=command.run_id or self.id_factory(),
-            session_id=command.session_id,
-            tracker_name=command.tracker_name,
-            start_frame=command.start_frame,
-            status=JobStatus.PENDING,
-            observations=(),
-            created_at=self.clock(),
-        )
-        self.blocking.runs.save(run)
-        command = StartTrackingCommand(
-            session_id=command.session_id,
-            tracker_name=command.tracker_name,
-            start_frame=command.start_frame,
-            initial_bounding_box=command.initial_bounding_box,
-            initial_source=command.initial_source,
-            run_id=run.id,
-        )
+            run = TrackingRun(
+                id=command.run_id or self.id_factory(),
+                session_id=command.session_id,
+                tracker_name=command.tracker_name,
+                start_frame=command.start_frame,
+                status=JobStatus.PENDING,
+                observations=(),
+                created_at=self.clock(),
+            )
+            self.blocking.runs.save(run)
+            command = StartTrackingCommand(
+                session_id=command.session_id,
+                tracker_name=command.tracker_name,
+                start_frame=command.start_frame,
+                initial_bounding_box=command.initial_bounding_box,
+                initial_source=command.initial_source,
+                run_id=run.id,
+            )
 
-        with self._lock:
             self._cancel_events[run.id] = threading.Event()
             future = self._executor.submit(self._worker, command)
             self._futures[run.id] = future
         return TrackingRunDTO.from_entity(run)
 
     def cancel(self, run_id: UUID) -> TrackingRunDTO:
-        run = self.blocking.runs.get_by_id(run_id)
-        if run is None:
-            raise TrackingRunNotFoundError(run_id)
-        if run.status in TERMINAL_STATUSES:
-            return TrackingRunDTO.from_entity(run)
+        with self._lock:
+            run = self.blocking.runs.get_by_id(run_id)
+            if run is None:
+                raise TrackingRunNotFoundError(run_id)
+            if run.status in TERMINAL_STATUSES:
+                return TrackingRunDTO.from_entity(run)
 
-        event = self._cancel_events.get(run_id)
-        if event is not None:
-            event.set()
+            event = self._cancel_events.get(run_id)
+            if event is not None:
+                event.set()
 
-        pending = self.blocking.runs.get_by_id(run_id)
-        if pending is not None and pending.status is JobStatus.PENDING:
-            from dataclasses import replace
+            pending = self.blocking.runs.get_by_id(run_id)
+            if pending is not None and pending.status is JobStatus.PENDING:
+                from dataclasses import replace
 
-            cancelled = replace(
-                pending,
-                status=JobStatus.CANCELLED,
-                completed_at=self.clock(),
-            )
-            self.blocking.runs.save(cancelled)
-            return TrackingRunDTO.from_entity(cancelled)
+                cancelled = replace(
+                    pending,
+                    status=JobStatus.CANCELLED,
+                    completed_at=self.clock(),
+                )
+                self.blocking.runs.save(cancelled)
+                return TrackingRunDTO.from_entity(cancelled)
         return TrackingRunDTO.from_entity(run)
 
     def shutdown(self, wait: bool = True) -> None:

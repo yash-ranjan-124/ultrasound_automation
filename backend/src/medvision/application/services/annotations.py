@@ -62,7 +62,18 @@ class AnnotationService:
         return annotation
 
     def list_for_study(self, study_id: UUID) -> list[StudyAnnotation]:
-        return sorted(
-            (item for item in self._annotations.values() if item.study_id == study_id),
-            key=lambda item: (item.frame_number, item.created_at),
-        )
+        with self._lock:
+            return sorted(
+                (item for item in self._annotations.values() if item.study_id == study_id),
+                key=lambda item: (item.frame_number, item.created_at),
+            )
+
+    def delete_for_study(self, study_id: UUID) -> None:
+        with self._lock:
+            to_delete = [
+                annotation_id
+                for annotation_id, item in self._annotations.items()
+                if item.study_id == study_id
+            ]
+            for annotation_id in to_delete:
+                self._annotations.pop(annotation_id, None)

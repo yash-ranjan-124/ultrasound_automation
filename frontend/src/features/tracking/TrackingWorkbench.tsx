@@ -6,10 +6,13 @@ import {
   cancelTrackingRun,
   createTrackingSession,
   getTrackingRun,
+  listTrackingRuns,
+  listTrackingSessions,
   startTrackingRun,
   videoUrl,
 } from '../../api/tracking';
 import type { TrackingRun } from '../../api/tracking';
+import { frameAtTime } from '../../lib/frames';
 import type { NormalizedRect } from '../../lib/roi';
 import { readVideoMetadata } from '../../lib/video-metadata';
 import { useStudy } from '../../hooks/use-studies';
@@ -81,6 +84,45 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
 
   const getTime = useCallback(() => player.videoRef.current?.currentTime ?? 0, [player.videoRef]);
 
+  const sessionsQuery = useQuery({
+    queryKey: ['tracking-sessions', studyId],
+    queryFn: () => listTrackingSessions(studyId),
+    enabled: study.study_type === 'VIDEO',
+  });
+  const loadedSessionId = sessionsQuery.data?.length
+    ? sessionsQuery.data[sessionsQuery.data.length - 1].id
+    : null;
+
+  const runsQuery = useQuery({
+    queryKey: ['tracking-runs', loadedSessionId],
+    queryFn: () => listTrackingRuns(loadedSessionId!),
+    enabled: Boolean(loadedSessionId),
+  });
+
+  useEffect(() => {
+    if (loadedSessionId && !sessionIdRef.current) {
+      sessionIdRef.current = loadedSessionId;
+    }
+  }, [loadedSessionId]);
+
+  useEffect(() => {
+    const persisted = runsQuery.data;
+    if (!persisted?.length) {
+      return;
+    }
+    setRuns((previous) => {
+      const merged = new Map<string, TrackingRun>();
+      for (const item of persisted) {
+        merged.set(item.id, item);
+      }
+      for (const item of previous) {
+        merged.set(item.id, item);
+      }
+      return Array.from(merged.values());
+    });
+    setActiveRunId((current) => current ?? persisted[persisted.length - 1].id);
+  }, [runsQuery.data]);
+
   const videoSize = metadata.width && metadata.height
     ? { width: metadata.width, height: metadata.height }
     : null;
@@ -104,14 +146,15 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
   });
 
   const handleRoiSelected = useCallback((rect: NormalizedRect) => {
-    const selected = { rect, frame: player.frame };
+    const currentFrame = frameAtTime(getTime(), metadata.fps, metadata.frameCount);
+    const selected = { rect, frame: currentFrame };
     setRoi(selected);
     setRoiNotice(null);
     if (correctionArmed && runs.length > 0) {
       setCorrectionArmed(false);
       mutation.mutate({ correction: true });
     }
-  }, [correctionArmed, player.frame, runs.length, mutation]);
+  }, [correctionArmed, getTime, metadata.fps, metadata.frameCount, runs.length, mutation]);
 
   const handleInvalidRoi = useCallback(() => {
     setRoiNotice('The selected region is too small. Draw a larger rectangle over the target.');
@@ -269,7 +312,7 @@ function WorkbenchReady({ studyId, study }: WorkbenchReadyProps) {
                     />
                     <span className="mono text-[11px]">
                       Run {item.id.slice(0, 8)} · {item.tracker_name} · frame {item.start_frame} ·{' '}
-                      {item.observations.length} obs · {item.start_frame > 0 && item.observations[0]?.source === 'MANUAL_CORRECTION' ? 'correction' : 'initial'}
+                      {item.observations.length} obs · {item.observations[0]?.source === 'MANUAL_CORRECTION' ? 'correction' : 'initial'}
                     </span>
                   </label>
                   <span className={`tracking-status tracking-status-${item.status.toLowerCase()}`}>

@@ -1,13 +1,31 @@
-import { ArrowLeft, FileText, RotateCw } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
-import { StudyApiError } from '../../api/studies';
-import { useStudy } from '../../hooks/use-studies';
+import { ArrowLeft, Crosshair, FileText, RotateCw, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { deleteStudy, StudyApiError } from '../../api/studies';
+import { useStudy, studyQueryKeys } from '../../hooks/use-studies';
+import { AIResearchPanel } from './AIResearchPanel';
+import { MedicalImageViewer } from './MedicalImageViewer';
 import { StudyLayout } from './StudyLayout';
 import { formatStudyDate, metadataRows, modalityLabel, studyTypeLabel } from './study-format';
 
 export function StudyDetailPage() {
   const { studyId } = useParams<{ studyId: string }>();
   const studyQuery = useStudy(studyId);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: () => {
+      if (!studyId) {
+        throw new Error('A study ID is required.');
+      }
+      return deleteStudy(studyId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: studyQueryKeys.all });
+      navigate('/studies');
+    },
+  });
 
   if (studyQuery.isLoading) {
     return (
@@ -68,8 +86,46 @@ export function StudyDetailPage() {
               <p className="study-detail-id">Study ID · {study.id}</p>
             </div>
           </div>
-          <span className="study-chip">Metadata only</span>
+          {study.study_type === 'VIDEO' ? (
+            <Link className="study-button" to={`/studies/${study.id}/track`}>
+              <Crosshair size={14} aria-hidden="true" /> Open tracking workbench
+            </Link>
+          ) : (
+            <span className="study-chip">Research view</span>
+          )}
+          <button
+            type="button"
+            className="study-button study-delete"
+            onClick={() => {
+              if (window.confirm('Delete this study and its stored file? Tracking history for this study will also be removed.')) {
+                deleteMutation.mutate();
+              }
+            }}
+            disabled={deleteMutation.isPending}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            {deleteMutation.isPending ? 'Deleting…' : 'Delete study'}
+          </button>
+          {deleteMutation.isError && (
+            <p className="tracking-warning" role="alert">
+              {deleteMutation.error instanceof Error
+                ? deleteMutation.error.message
+                : 'The study could not be deleted.'}
+            </p>
+          )}
         </header>
+
+        {study.study_type === 'NIFTI' && (
+          <AIResearchPanel studyId={study.id} modality={study.modality} />
+        )}
+
+        {study.study_type !== 'VIDEO' && (
+          <MedicalImageViewer
+            studyId={study.id}
+            studyType={study.study_type}
+            modality={study.modality}
+          />
+        )}
 
         <div className="study-metadata-layout">
           <dl className="study-facts" aria-label="Study properties">

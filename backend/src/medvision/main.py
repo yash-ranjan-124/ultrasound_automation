@@ -8,16 +8,25 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException
 
+from medvision.api.routers.ai import router as ai_router
+from medvision.api.routers.annotations import router as annotations_router
+from medvision.api.routers.frames import router as frames_router
 from medvision.api.routers.health import router as health_router
 from medvision.api.routers.studies import router as studies_router
 from medvision.api.routers.tracking import router as tracking_router
+from medvision.api.routers.video import router as video_router
 from medvision.application.services import (
+    AnnotationService,
     CreateStudyService,
     CreateTrackingSessionService,
+    DeleteStudyService,
+    InferenceService,
+    RenderStudyImageService,
     StartTrackingService,
     StudyCatalogService,
     StudyTypeResolver,
     TrackingCatalogService,
+    TrackingJobService,
 )
 from medvision.config import Settings
 from medvision.domain.exceptions import (
@@ -33,6 +42,7 @@ from medvision.domain.exceptions import (
     TrackingSessionNotFoundError,
     UnsupportedStudyTypeError,
     UnsupportedTrackerError,
+    VideoPlaybackNotSupportedError,
 )
 from medvision.domain.ports import (
     StudyRepository,
@@ -44,8 +54,10 @@ from medvision.domain.ports import (
 from medvision.infrastructure.imaging import (
     LocalStudyMetadataReader,
     OpenCVVideoReaderFactory,
+    PillowMedicalImageRenderer,
 )
 from medvision.infrastructure.persistence import (
+    InMemoryStudyRepository,
     InMemoryTrackingRunRepository,
     InMemoryTrackingSessionRepository,
     SqlAlchemyStudyRepository,
@@ -53,6 +65,7 @@ from medvision.infrastructure.persistence import (
     SqlAlchemyTrackingSessionRepository,
     create_database_engine,
 )
+from medvision.infrastructure.rate_limit import SlidingWindowRateLimiter
 from medvision.infrastructure.storage import LocalFileStorageAdapter
 from medvision.infrastructure.tracking import TrackerRegistry
 
@@ -70,15 +83,21 @@ def create_app(
     active_repository = repository
     session_factory: sessionmaker[Session] | None = None
     if active_repository is None:
-        engine = create_database_engine(active_settings.database_url)
-        session_factory = sessionmaker(engine, class_=Session)
-        active_repository = SqlAlchemyStudyRepository(session_factory)
+        if active_settings.database_url:
+            engine = create_database_engine(active_settings.database_url)
+            session_factory = sessionmaker(engine, class_=Session)
+            active_repository = SqlAlchemyStudyRepository(session_factory)
+        else:
+            # No DATABASE_URL configured (local development / test runs):
+            # boot with in-memory repositories instead of failing at import.
+            active_repository = InMemoryStudyRepository()
 
     @asynccontextmanager
     async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
+            application.state.tracking_job_service.shutdown()
             if engine is not None:
                 engine.dispose()
 
@@ -87,7 +106,12 @@ def create_app(
         description="Research use only; not for clinical diagnosis.",
         lifespan=lifespan,
     )
+    application.state.settings = active_settings
+    application.state.upload_rate_limiter = SlidingWindowRateLimiter(
+        limit=active_settings.upload_rate_per_minute
+    )
     storage = LocalFileStorageAdapter(active_settings.storage_root)
+    application.state.storage = storage
     if tracking_sessions is not None:
         session_repository = tracking_sessions
     elif session_factory is not None:
@@ -111,6 +135,30 @@ def create_app(
         resolver=StudyTypeResolver(),
     )
     application.state.study_catalog_service = StudyCatalogService(active_repository)
+    application.state.delete_study_service = DeleteStudyService(
+        repository=active_repository,
+        storage=storage,
+    )
+    application.state.render_study_image_service = RenderStudyImageService(
+        repository=active_repository,
+        storage=storage,
+        renderer=PillowMedicalImageRenderer(),
+    )
+    from medvision.application.services.ai_registry import (
+        ModelCompatibilityValidator,
+        ModelRegistry,
+    )
+
+    application.state.annotation_service = AnnotationService(
+        repository=active_repository,
+    )
+
+    application.state.inference_service = InferenceService(
+        models=ModelRegistry(),
+        validator=ModelCompatibilityValidator(models=ModelRegistry()),
+        repository=active_repository,
+        storage=storage,
+    )
     application.state.create_tracking_session_service = CreateTrackingSessionService(
         studies=active_repository,
         sessions=session_repository,
@@ -122,6 +170,9 @@ def create_app(
         video_readers=readers,
         trackers=trackers,
     )
+    application.state.tracking_job_service = TrackingJobService(
+        blocking=application.state.start_tracking_service,
+    )
     application.state.tracking_catalog_service = TrackingCatalogService(
         studies=active_repository,
         sessions=session_repository,
@@ -131,6 +182,10 @@ def create_app(
     application.include_router(health_router)
     application.include_router(studies_router)
     application.include_router(tracking_router)
+    application.include_router(video_router)
+    application.include_router(frames_router)
+    application.include_router(ai_router)
+    application.include_router(annotations_router)
 
     def error_response(status_code: int, code: str, message: str) -> JSONResponse:
         return JSONResponse(
@@ -194,6 +249,16 @@ def create_app(
             400,
             "INVALID_TRACKING_STUDY",
             "Tracking is supported only for video studies.",
+        )
+
+    @application.exception_handler(VideoPlaybackNotSupportedError)
+    async def video_playback_not_supported_error(
+        _request: Request, _exc: VideoPlaybackNotSupportedError
+    ) -> JSONResponse:
+        return error_response(
+            400,
+            "VIDEO_PLAYBACK_NOT_SUPPORTED",
+            "Video playback is supported only for video studies.",
         )
 
     @application.exception_handler(InvalidTrackingStartError)

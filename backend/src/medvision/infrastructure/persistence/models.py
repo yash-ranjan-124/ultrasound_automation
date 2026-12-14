@@ -84,6 +84,4 @@ class FrameObservationRecord(Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
 
-    __table_args__ = (
-        Index("ix_medvision_frame_observations_run_frame", "run_id", "frame_number"),
-    )
+    __table_args__ = (Index("ix_medvision_frame_observations_run_frame", "run_id", "frame_number"),)

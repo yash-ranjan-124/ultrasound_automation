@@ -33,6 +33,23 @@ class StudyDTO:
 
 
 @dataclass(frozen=True)
+class VideoPlaybackDTO:
+    """Internal playback descriptor: never exposed verbatim in API responses."""
+
+    storage_key: str
+    filename: str
+    study_type: StudyType
+
+    @classmethod
+    def from_entity(cls, study: ImagingStudy) -> "VideoPlaybackDTO":
+        return cls(
+            storage_key=study.storage_key,
+            filename=study.filename,
+            study_type=study.study_type,
+        )
+
+
+@dataclass(frozen=True)
 class TrackingSessionDTO:
     id: UUID
     study_id: UUID

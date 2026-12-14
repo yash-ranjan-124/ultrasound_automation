@@ -52,7 +52,13 @@ describe('study registry', () => {
   it('opens a study detail from its registry link', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => [study] })
-      .mockResolvedValueOnce({ ok: true, json: async () => study }));
+      .mockResolvedValueOnce({ ok: true, json: async () => study })
+      .mockResolvedValue({
+        ok: true,
+        headers: new Headers({ 'Content-Type': 'image/png', 'X-Frame-Count': '1' }),
+        blob: async () => new Blob([new Uint8Array([137, 80])], { type: 'image/png' }),
+        json: async () => ({}),
+      }));
     renderRoute('/studies');
 
     fireEvent.click(await screen.findByRole('link', { name: /cardiac-cycle-07\.dcm/ }));

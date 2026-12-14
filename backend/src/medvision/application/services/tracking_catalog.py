@@ -43,7 +43,4 @@ class TrackingCatalogService:
     def list_runs(self, session_id: UUID) -> list[TrackingRunDTO]:
         if self.sessions.get_by_id(session_id) is None:
             raise TrackingSessionNotFoundError(session_id)
-        return [
-            TrackingRunDTO.from_entity(run)
-            for run in self.runs.list_by_session(session_id)
-        ]
+        return [TrackingRunDTO.from_entity(run) for run in self.runs.list_by_session(session_id)]

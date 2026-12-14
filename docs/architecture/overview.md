@@ -1,9 +1,16 @@
-# Foundation architecture
+# Architecture Overview
 
-The browser app is a React/Vite client of a versioned FastAPI backend. Backend dependencies flow inward:
+MedVision AI Lab is a React/Vite browser client paired with a versioned FastAPI modular monolith. Backend dependencies strictly flow inward:
 
-`api -> application -> domain <- infrastructure`
+```text
+api  ──▶  application  ──▶  domain  ◀──  infrastructure
+```
 
-`domain` contains immutable research entities, normalized bounding boxes, enums, and ports with no framework imports. `application` will orchestrate the later requested workflows. `infrastructure` will hold persistence, storage, imaging, tracker and model adapters. The imported desktop prototype remains at repository root as a reference and is not loaded by the browser server.
+- **`domain`**: Immutable entities (`ImagingStudy`, `TrackingSession`, `TrackingRun`, `FrameObservation`, `StudyAnnotation`, `ModelManifest`), normalized `BoundingBox` (`[0..1]`), evaluation metrics (`iou`, `dice`, `precision`, `recall`, `f1`), exceptions, and inward-facing `Protocol` ports. Zero framework imports.
+- **`application`**: Orchestrates study ingestion/deletion, bounded background tracking (`TrackingJobService`), CSRT/KCF run execution (`StartTrackingService`), image rendering (`RenderStudyImageService`), compatibility validation & deterministic mock inference (`InferenceService`), and append-only annotation revisions (`AnnotationService`).
+- **`api`**: Versioned `/api/v1/` FastAPI routers, Pydantic v2 validation schemas, chunked upload enforcement, rate limiting, and sanitized JSON error envelopes.
+- **`infrastructure`**: PostgreSQL persistence via SQLAlchemy 2 + `psycopg` (with in-memory fallbacks when `DATABASE_URL` is unset), traversal-safe `LocalFileStorageAdapter`, `OpenCVVideoReader`, `OpenCVCSRTTracker` / `OpenCVKCFTracker`, and `LocalStudyMetadataReader` / `PillowMedicalImageRenderer` (`nibabel`, `pydicom`, `Pillow`).
 
-Study ingestion now includes a versioned upload/list/detail API, a framework-independent creation/catalog service, local file storage, an in-memory repository, and allowlisted metadata readers for video, image, NIfTI, and DICOM sources. Uploaded files live beneath generated study IDs; original filenames are returned only as metadata. Metadata is process-local and is lost on API restart. PostgreSQL tables/migrations, viewers, tracking, inference, model adapters, and export remain future phases. No authentication or clinical diagnosis capabilities are planned.
+The original desktop OpenCV/PyQt prototype scripts and sample videos remain at the repository root as reference material and are never loaded by the web server.
+
+For full system diagrams, sequence flows, database ER schema, and security/scalability analysis, see the **[High-Level Design (HLD)](hld.md)** and **[Phases 10–25 Status](phases-10-25-status.md)**.

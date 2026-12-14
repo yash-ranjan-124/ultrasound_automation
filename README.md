@@ -134,7 +134,7 @@ Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)**. Vite automatically prox
 ### 3. Try the End-to-End Workflows in the Browser
 
 1. **Ultrasound Tracking:** Navigate to **Browse studies** (`/studies`), upload the bundled sample [`us_bp.mp4`](us_bp.mp4) with modality `ULTRASOUND`, open **Open tracking workbench**, pause on a frame, drag a rectangular ROI over a vessel/structure, select **CSRT** or **KCF**, and click **Start tracking run**. Watch the green overlay track across frames, then try **Correct from current frame** to create an immutable retracked run.
-2. **MRI Volumetric Review & Mock Inference:** Upload [`mri_case1_t1c.nii`](mri_case1_t1c.nii) with modality `MRI`, open the study record, switch between `axial` / `coronal` / `sagittal` slices, then in **Model experiments** select `mock-mri-brain-seg`, click **Check compatibility**, and run **Run inference** to inspect the generated segmentation mask.
+2. **MRI Volumetric Review & Mock Inference:** Upload a synthetic/de-identified NIfTI MRI volume (`.nii` or `.nii.gz`) with modality `MRI`, open the study record, switch between `axial` / `coronal` / `sagittal` slices, then in **Model experiments** select `mock-mri-brain-seg`, click **Check compatibility**, and run **Run inference** to inspect the generated segmentation mask.
 
 ---
 
